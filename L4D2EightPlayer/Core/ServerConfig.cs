@@ -116,11 +116,12 @@ namespace L4D2EightPlayer.Core
                 new[] { "l4d2_8p_skipintro_enable " + (s.SkipIntros ? 1 : 0) });
 
             // Unique Survivors: the host's survivor (Play tab), kept for them; the host is told apart by Steam account.
-            // Everyone else picks from the rest in game (!char).
+            // Everyone else's pick comes with their game (the app sets it); the in-game menu stays shut unless asked for (!char).
             WriteBlock(Path.Combine(gameDir, "cfg", "sourcemod", "l4d2_8p_characters.cfg"), new[]
             {
                 "l4d2_8p_characters_host_id " + Q(SteamAccount.Steam2() ?? ""),
                 "l4d2_8p_characters_host_pick " + Q(s.HostCharacter ?? ""),
+                "l4d2_8p_characters_pick_menu 0",
             });
 
             // Scaling for 5+ survivors (Play tab). The per-category on/off and the caps stay the user's.

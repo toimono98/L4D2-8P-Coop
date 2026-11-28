@@ -58,6 +58,14 @@ namespace L4D2EightPlayer.Join
             ("tab-mods-game-running", async () => { UI.ModsPanel.PretendGameOpen = true; modsPanel.ShowKind("all"); await Task.CompletedTask; }),
             ("tab-skins", async () => { UI.ModsPanel.PretendGameOpen = false; joinTabs.SelectedIndex = TabSkins; await skinsPanel.Reload(); while (skinsPanel.Busy) await Task.Delay(100); }),
             ("tab-settings", async () => { joinTabs.SelectedIndex = TabSettings; await Task.CompletedTask; }),
+            ("tab-settings-survivors", async () =>
+            {
+                SplitScreen.Override = new SplitScreen.Prefs { On = true, MySurvivor = "rochelle", Player2Survivor = "zoey" };
+                settingsPage.RefreshAll();
+                if (joinTabs.Current is Panel page) page.AutoScrollPosition = new Point(0, Ui.S(560));
+                await Task.Delay(1500);
+            }),
+            ("tab-settings-split-screen", async () => { if (joinTabs.Current is Panel page) page.AutoScrollPosition = new Point(0, Ui.S(1050)); await Task.CompletedTask; }),
             ("tab-settings-bottom", async () => { if (joinTabs.Current is Panel page) page.AutoScrollPosition = new Point(0, 10000); await Task.CompletedTask; }),
         };
     }

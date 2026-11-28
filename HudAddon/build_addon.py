@@ -1,7 +1,8 @@
 """Builds the 8-Player HUD client add-on, l4d2_8p_hud.vpk, that each player drops into left4dead2/addons.
 
 It overrides two of the game's files (copies of the originals are in game/) and adds a few materials:
-  scripts/hudlayout.res                the scripted-HUD area covers the whole screen instead of a centred 4:3
+  scripts/hudlayout.res                the scripted-HUD area covers the whole screen instead of a centred 4:3;
+                                       in top-and-bottom split screen it stops short of the weapon slots
   resource/ui/hud/hudscriptedmode.res  every scripted-HUD box gets a fixed job and look (SLOTS below)
   materials/vgui/hud/l4d2_8p_*.vmt     a see-through image, and item icons that reuse the game's own
                                        textures (the large left half of each icon_*.vtf)
@@ -106,6 +107,13 @@ def read(name):
         return f.read().decode("latin1")
 
 
+# Top-and-bottom split screen moves the game's weapon slots (HudWeaponSelection: "r98", 100 wide) from the
+# middle of the right edge to the top of each half, where the 8-player column sits, under them on a full screen.
+# There the scripted-HUD area stops this many units short of the right edge, so the column, placed as a fraction
+# of the area, lands just left of the slots instead of on them.
+SPLIT_TRIM = 104
+
+
 def patch_hudlayout(text):
     m = re.search(r'(\tHudScriptedMode\s*\{)(.*?)(\n\t\})', text, re.S)
     assert m, "HudScriptedMode block not found"
@@ -113,6 +121,7 @@ def patch_hudlayout(text):
     for key, value in (("xpos", "0"), ("ypos", "0"), ("wide", "f0"), ("tall", "f0")):
         body, n = re.subn(r'("%s"\s*)"[^"]*"' % key, r'\g<1>"%s"' % value, body)
         assert n == 1, key
+    body += '\r\n\r\n\t\t"if_split_screen_horizontal"\r\n\t\t{\r\n\t\t\t"wide"\t"f%d"\r\n\t\t}' % SPLIT_TRIM
     return text[:m.start(2)] + body + text[m.end(2):]
 
 

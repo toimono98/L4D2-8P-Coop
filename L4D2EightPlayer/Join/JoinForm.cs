@@ -118,6 +118,8 @@ namespace L4D2EightPlayer.Join
                     // the loading screen is up: the add-ons, the Mods and Skins tabs and the update check, one step each
                     try
                     {
+                        // a split-screen session that ended while the app was closed: the key bindings go back
+                        if (!Preview && ClientGameDir != null) SplitScreen.RestoreBindings(ClientGameDir);
                         UI.Startup.Step(1);
                         await CheckConflicts();
                         UI.Startup.Step(2);
@@ -535,6 +537,23 @@ namespace L4D2EightPlayer.Join
                     lblNotes.Visible = true;
                     return;
                 }
+                // split screen: both players join from this PC (only servers on 27015 can be joined that way)
+                var split = SplitScreen.Load();
+                if (!split.On) split = null;
+                else
+                {
+                    var why = SplitScreen.CantJoin(t.Port);
+                    if (why != null)
+                    {
+                        if (MessageBox.Show(this, why + "\n\nJoin without split screen?", Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                        split = null;
+                    }
+                    else
+                    {
+                        var problems = await Task.Run(() => SplitScreen.Problems(SplitScreen.Controllers(), SplitScreen.SteamInput()));
+                        if (problems.Count > 0 && MessageBox.Show(this, string.Join("\n\n", problems) + "\n\nJoin anyway?", "Split screen", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                    }
+                }
                 if (Launcher.GameRunning())
                 {
                     // a running game can't load new add-ons: missing required mods mean closing it first
@@ -543,7 +562,8 @@ namespace L4D2EightPlayer.Join
                         MessageBox.Show(this, "This server needs mods you don't have yet. Close Left 4 Dead 2, then click Join game: the mods download first and the game loads them when it starts.", Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
                         return;
                     }
-                    Process.Start(t.SteamUrl); // the running game connects straight away
+                    if (split != null) JoinSplit(t, split);
+                    else SendJoin(t); // the running game connects straight away
                 }
                 else
                 {
@@ -554,12 +574,13 @@ namespace L4D2EightPlayer.Join
                     // (skins, the host's campaign) out for the whole session
                     var started = DateTime.UtcNow;
                     bool steamUp = Launcher.SteamRunning();   // if not, Steam starts first and the game comes later
+                    if (split != null && ClientGameDir != null) SplitScreen.BackUpBindings(ClientGameDir);   // before the controller config clears them
                     Process.Start(new ProcessStartInfo(Path.Combine(steam, "steam.exe"), $"-applaunch {GameLocator.GameAppId}") { UseShellExecute = true });
-                    _ = ConnectOnceAddonsLoad(t, started, steamUp);
+                    _ = ConnectOnceAddonsLoad(t, started, steamUp, split);
                 }
                 Remember(t, null, joined: true);
                 btnJoin.Text = "Starting L4D2…";
-                lblNotes.Text = "Connecting. You'll spawn as a survivor automatically. If you end up spectating, type !join in chat.";
+                if (split == null) lblNotes.Text = "Connecting. You'll spawn as a survivor automatically. If you end up spectating, type !join in chat.";
                 lblNotes.ForeColor = Theme.Bone;
                 lblNotes.Visible = true;
             }
@@ -568,7 +589,7 @@ namespace L4D2EightPlayer.Join
         }
 
         /// <summary>The game just started: once it has loaded the Workshop add-ons, it's sent to the server (steam://connect).</summary>
-        async Task ConnectOnceAddonsLoad(JoinTarget t, DateTime started, bool steamWasRunning = true)
+        async Task ConnectOnceAddonsLoad(JoinTarget t, DateTime started, bool steamWasRunning = true, SplitScreen.Prefs split = null)
         {
             lblNotes.Text = steamWasRunning
                 ? "Starting L4D2. It joins once your Workshop add-ons (skins, campaigns) have loaded, usually under a minute."
@@ -584,8 +605,43 @@ namespace L4D2EightPlayer.Join
                 lblNotes.ForeColor = Theme.Amber;
                 return;
             }
-            try { Process.Start(t.SteamUrl); } catch (Exception ex) { lblNotes.Text = "Couldn't send the game to the server: " + ex.Message; return; }
+            try
+            {
+                if (split != null) { JoinSplit(t, split); return; }
+                SendJoin(t);
+            }
+            catch (Exception ex) { lblNotes.Text = "Couldn't send the game to the server: " + ex.Message; return; }
             lblNotes.Text = "Connecting. You'll spawn as a survivor automatically. If you end up spectating, type !join in chat.";
+        }
+
+        /// <summary>
+        /// Sends the running game to the server. With a survivor picked (Settings › Your survivor), the game carries
+        /// the pick as user info the server reads; otherwise it's Steam's own connect link.
+        /// </summary>
+        void SendJoin(JoinTarget t)
+        {
+            var pick = SplitScreen.Survivor(SplitScreen.Load().MySurvivor);
+            if (pick.Length == 0 || settings.GamePath == null) { Process.Start(t.SteamUrl); return; }
+            Launcher.SendToGame(settings.GamePath, $"+setinfo {SplitScreen.SurvivorKey} {pick}"
+                + (string.IsNullOrEmpty(t.Password) ? "" : $" +password \"{t.Password.Replace("\"", "'")}\"") + $" +connect {t.Host}:{t.Port}");
+        }
+
+        /// <summary>
+        /// Sends the running game to the server with both players (Settings › Split screen): the split-screen config
+        /// turns the controllers on and joins; the key bindings it clears come back when the game closes.
+        /// </summary>
+        void JoinSplit(JoinTarget t, SplitScreen.Prefs split)
+        {
+            var dir = ClientGameDir;
+            if (dir == null || settings.GamePath == null) throw new InvalidOperationException("Left 4 Dead 2 wasn't found: set the game folder in Settings.");
+            SplitScreen.BackUpBindings(dir);
+            SplitScreen.WriteConfig(dir, split, SplitScreen.Address(t.Host), t.Password, split.MySurvivor);
+            Launcher.SendToGame(settings.GamePath, "+exec " + SplitScreen.ConfigName);
+            _ = SplitScreen.RestoreWhenClosed(dir);
+            lblNotes.Text = "Connecting with split screen: the first controller plays the " + (split.Split == 2 ? "left" : "top") + " half, the second the other. " +
+                            "Your key bindings come back when you close the game.";
+            lblNotes.ForeColor = Theme.Bone;
+            lblNotes.Visible = true;
         }
 
         async Task FindLan()

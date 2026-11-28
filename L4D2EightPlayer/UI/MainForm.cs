@@ -53,6 +53,7 @@ namespace L4D2EightPlayer.UI
 
             Startup.Step(1);
             if (string.IsNullOrWhiteSpace(settings.GamePath) || !GameLocator.IsGameDir(settings.GamePath)) DetectGame(false);
+            if (!Preview && SplitScreen.RestoreBindings(settings.ClientGameDir)) Info("Split screen: your key bindings are back as they were.");
             Startup.Step(2);
             if (string.IsNullOrWhiteSpace(settings.ServerRoot) && string.IsNullOrWhiteSpace(settings.ExistingServerPath))
             {
@@ -1019,7 +1020,7 @@ namespace L4D2EightPlayer.UI
             finally { starting = false; UpdatePlayState(); }
         }
 
-        async Task StartServerCore(bool launching)
+        async Task StartServerCore(bool launching, bool reviewed = false)
         {
             ReadPlaySettings();
             if (!EnsureInstalled()) return;
@@ -1048,7 +1049,7 @@ namespace L4D2EightPlayer.UI
                 ServerConfig.WriteModList(settings.TargetGameDir, mods);
                 Info($"Mod list for joining friends: {mods.Count(m => m.Required)} required, {mods.Count(m => !m.Required)} cosmetic.");
             });
-            if (!ok || !await ReviewBeforeLaunch(skins: launching, problems: true)) return;
+            if (!ok || !reviewed && !await ReviewBeforeLaunch(skins: launching, problems: true)) return;
             if (!ClearTheWay()) return;
 
             try
@@ -1181,6 +1182,14 @@ namespace L4D2EightPlayer.UI
                 return;
             }
 
+            // split screen: the game first (through Steam), then the server, then both players join
+            var split = SplitScreen.Load();
+            if (split.On && !(settings.JoinMethod == "lobby" && settings.Internet))
+            {
+                await LaunchSplitScreen(split);
+                return;
+            }
+
             if (serverProcess == null || serverProcess.HasExited)
             {
                 await StartServer(launching: true);   // its review covers your skins too
@@ -1221,6 +1230,56 @@ namespace L4D2EightPlayer.UI
                 if (joinAfter) await JoinOnceAddonsLoad(started);
             }
             catch (Exception ex) { Error(ex.Message); }
+        }
+
+        /// <summary>
+        /// Launch L4D2 &amp; join with split screen. Steam Input (PlayStation, Switch and other controllers) only reaches a
+        /// game Steam starts, and Steam won't start L4D2 while the server runs here (the server counts as the game), so
+        /// the order is: the review, then the game (its own server port moved off 27015), then the server, then both
+        /// players join. Your key bindings are backed up first and put back when the game closes.
+        /// </summary>
+        async Task LaunchSplitScreen(SplitScreen.Prefs split)
+        {
+            var why = SplitScreen.CantJoin(settings.Port);
+            if (why != null)
+            {
+                MessageBox.Show(this, why + "\n\nSet the port to " + SplitScreen.Port + " on the Play tab (More settings), or turn split screen off in Settings.", Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (serverProcess != null && !serverProcess.HasExited)
+            {
+                if (MessageBox.Show(this, "Split screen needs Steam to start the game, and Steam won't while your server runs on this PC. " +
+                        "Stop the server now? Then the game starts first and the server after it.", Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                StopServer();
+                for (int i = 0; i < 20 && serverProcess != null && !serverProcess.HasExited; i++) await Task.Delay(250);
+            }
+            var pads = await Task.Run(() => SplitScreen.Problems(SplitScreen.Controllers(), SplitScreen.SteamInput()));
+            if (pads.Count > 0 && MessageBox.Show(this, string.Join("\n\n", pads) + "\n\nStart anyway?", "Split screen", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            // the review now, before the game covers the screen
+            if (!await ReviewBeforeLaunch(skins: true, problems: true)) return;
+
+            SplitScreen.BackUpBindings(settings.ClientGameDir);
+            var started = DateTime.UtcNow;
+            Launcher.LaunchGame(NoVid + $"-port {SplitScreen.GameHostPort} +hostport {SplitScreen.GameHostPort}");
+            Info("Split screen: starting L4D2 through Steam first (that's how Steam Input reaches it), then your server. Keep both controllers plugged in.");
+            bool loaded = await Launcher.WaitForWorkshopAddons(settings.ClientGameDir, started, TimeSpan.FromMinutes(3));
+            if (!Launcher.GameRunning()) { Warn("L4D2 didn't start (or was closed). Check Steam, then click Launch again."); return; }
+            if (!loaded) Warn("Didn't see your Workshop add-ons finish loading; carrying on.");
+
+            await StartServerCore(true, reviewed: true);
+            if (serverProcess == null || serverProcess.HasExited) return;
+            Info("Waiting for the server to load the map...");
+            await Launcher.WaitUntilReady(settings, serverProcess, TimeSpan.FromSeconds(90));
+            if (serverProcess.HasExited) { Error("The server closed while loading. Check its console window."); return; }
+            try
+            {
+                SplitScreen.WriteConfig(settings.ClientGameDir, split, Launcher.LocalServerAddress(), settings.Password, settings.HostCharacter);
+                Launcher.SendToGame(settings.GamePath, "+exec " + SplitScreen.ConfigName);
+            }
+            catch (Exception ex) { Error("Couldn't join with split screen: " + ex.Message); return; }
+            var dir = settings.ClientGameDir;
+            _ = SplitScreen.RestoreWhenClosed(dir, m => { try { BeginInvoke((Action)(() => Info(m))); } catch (InvalidOperationException) { } });
+            Info("Joining your server with split screen: the first controller plays the " + (split.Split == 2 ? "left" : "top") + " half, the second the other.");
         }
 
         /// <summary>Skip intros: the game starts without its startup videos.</summary>

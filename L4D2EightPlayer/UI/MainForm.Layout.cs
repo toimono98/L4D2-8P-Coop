@@ -20,6 +20,8 @@ namespace L4D2EightPlayer.UI
         NavBar nav;
         TextBox txtGame, txtServer, txtComponentInfo, txtLog, txtFindingDetails, txtJoinInfo, txtServerName, txtPassword, txtLobbyAddress;
         Label lblGameStatus, lblSetupSummary, lblServerStatus, lblSummary, lblServerState, lblStatus, lblRoster, lblFillNote, lblCampaign, lblConnect, lblFindingTitle, lblFindingPath;
+        /// <summary>Split screen: whether a survivor card picks for player 1 or player 2 (shown only then).</summary>
+        Pills pickFor;
         ChoiceCard rbDedicated, rbListen, rbDirect, rbLobby;
         ListView lvComponents, lvFindings;
         GameButton btnInstall, btnCheckUpdates, btnUninstall, btnUninstallAll, btnScan, btnFix, btnStart, btnStop, btnJoin, btnCancel, btnServerBrowse;
@@ -116,7 +118,7 @@ namespace L4D2EightPlayer.UI
             tabs.Add(settingsPage = new SettingsPage(
                 "New here, or want a reminder? The tour walks through setting up the server, checking mods, picking skins and inviting friends.",
                 () => { tabs.SelectedIndex = TabSetup; BeginInvoke((Action)StartTour); },
-                p => p.AddTabOrder(nav, TabOrder.Side.Host)));
+                p => { p.AddSplitScreen(host: true); p.AddTabOrder(nav, TabOrder.Side.Host); }));
 
             // docked last-added first: the nav on top, the status bar at the very bottom, the log drawer above it
             Controls.Add(tabs);
@@ -591,13 +593,20 @@ namespace L4D2EightPlayer.UI
                 int k = i;
                 roster[i] = new SurvivorCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, i % 4 == 3 ? 0 : 12, i < 4 ? 12 : 0), Clickable = true };
                 roster[i].Click += (s, e) => PickHostCharacter(k);
-                cardTips.SetToolTip(roster[i], "Click to play as this survivor. Friends who join pick theirs from the rest (a menu opens in game; !char opens it again).");
+                cardTips.SetToolTip(roster[i], "Click to play as this survivor. Friends who join pick theirs in their own app (Join › Settings), or with !char in game.");
                 grid.Controls.Add(roster[i], i % 4, i / 4);
             }
             left.Controls.Add(grid, 0, 1);
 
             lblFillNote = new Label { AutoSize = true, MaximumSize = Sz(720, 0), Font = Theme.Body(10f), ForeColor = Theme.Muted, Margin = P(0, 8, 0, 10) };
-            left.Controls.Add(lblFillNote, 0, 2);
+            // split screen: whose survivor a click picks (player 2 has no Steam account; their pick goes with the game)
+            pickFor = new Pills(new[] { "1", "2" }, new[] { "Picking for player 1", "Picking for player 2" }, 420) { Margin = P(0, 8, 0, 0), Visible = false, AccessibleName = "Whose survivor a click picks" };
+            pickFor.SelectedIndex = 0;
+            pickFor.SelectedIndexChanged += (s, e) => UpdateRoster();
+            var below = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, Margin = P(0) };
+            below.Controls.Add(pickFor);
+            below.Controls.Add(lblFillNote);
+            left.Controls.Add(below, 0, 2);
 
             var joinCard = new Card("Who can join") { Dock = DockStyle.Top, AutoSize = true, Margin = P(0) };
             var jc = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, AutoSize = true, Margin = P(0) };
@@ -869,7 +878,10 @@ namespace L4D2EightPlayer.UI
             bool fill = chkFill.Checked;
             bool live = livePlayers != null;
             var names = livePlayers ?? new List<string>();
-            int humans = live ? names.Count : 1;
+            var split = settings.Mode == "dedicated" ? SplitScreen.Load() : null;
+            if (split != null && !split.On) split = null;
+            if (pickFor != null) pickFor.Visible = split != null;
+            int humans = live ? names.Count : split != null ? 2 : 1;
             int filled = 0;
             for (int i = 0; i < slots; i++) if (i < humans || fill || i < 4) filled++;
             // Every survivor keeps its card. The host is on the one they picked (Nick's when it's any free one), and
@@ -877,18 +889,24 @@ namespace L4D2EightPlayer.UI
             // player limit are spare, still there to be picked.
             int mine = Array.IndexOf(Characters, (settings.HostCharacter ?? "").ToUpperInvariant());
             int hostCard = Math.Max(0, mine);
-            var byRank = new[] { hostCard }.Concat(Enumerable.Range(0, 8).Where(k => k != hostCard)).ToList();
+            int theirs = split == null ? -1 : Array.IndexOf(Characters, SplitScreen.Survivor(split.Player2Survivor).ToUpperInvariant());
+            int p2Card = split == null || live ? -1 : theirs >= 0 && theirs != hostCard ? theirs : Enumerable.Range(0, 8).First(k => k != hostCard);
+            var byRank = new[] { hostCard }.Concat(p2Card >= 0 ? new[] { p2Card } : new int[0]).Concat(Enumerable.Range(0, 8).Where(k => k != hostCard && k != p2Card)).ToList();
             for (int i = 0; i < 8; i++)
             {
                 int rank = byRank.IndexOf(i);
                 SlotKind kind = rank >= slots ? SlotKind.Spare
                     : rank < humans ? (rank == 0 ? SlotKind.Host : SlotKind.Player)
                     : (fill || rank < 4) ? SlotKind.Bot : SlotKind.Empty;
-                string who = live ? (rank < names.Count ? names[rank] : null) : rank == 0 ? (mine < 0 ? "You · any free one" : "You") : null;
+                string who = live ? (rank < names.Count ? names[rank] : null)
+                    : rank == 0 ? (mine < 0 ? "You · any free one" : "You")
+                    : rank == 1 && split != null ? (theirs < 0 ? "Player 2 · any free one" : "Player 2") : null;
                 roster[i].Set(rank + 1, Characters[i], kind, who);
             }
             lblRoster.Text = $"{filled} / {slots} SURVIVORS";
-            lblFillNote.Text = (mine < 0 ? "Click a survivor to play as them. " : $"You play as {Characters[mine].Substring(0, 1) + Characters[mine].Substring(1).ToLowerInvariant()} (click it again for any free one). ")
+            string Title(int k) => Characters[k].Substring(0, 1) + Characters[k].Substring(1).ToLowerInvariant();
+            lblFillNote.Text = (mine < 0 ? "Click a survivor to play as them. " : $"You play as {Title(mine)} (click it again for any free one). ")
+                + (split == null ? "" : (theirs < 0 ? "Player 2 (split screen) gets any free one: pick theirs with \"Picking for player 2\". " : $"Player 2 (split screen) plays as {Title(theirs)}. "))
                 + (live ? $"Live from your server: {names.Count} player(s) connected (a new pick applies when it next starts; in game, type !char). " : "Preview of your settings. ")
                 + (slots > 8 ? $"Showing the first 8 of {slots} slots. " : "")
                 + (fill ? $"Bot fill is on: the round starts with {slots} survivors, and friends who join take over a bot."
@@ -899,8 +917,21 @@ namespace L4D2EightPlayer.UI
         void PickHostCharacter(int card)
         {
             var name = Characters[card].ToLowerInvariant();
-            settings.HostCharacter = settings.HostCharacter == name ? "" : name;
-            settings.Save();
+            var split = SplitScreen.Load();
+            bool both = split.On && settings.Mode == "dedicated";
+            if (both && pickFor?.SelectedIndex == 1)
+            {
+                // player 2's survivor (split screen): not the one player 1 has
+                split.Player2Survivor = split.Player2Survivor == name ? "" : name;
+                if (split.Player2Survivor.Length > 0 && settings.HostCharacter == name) { settings.HostCharacter = ""; settings.Save(); }
+                SplitScreen.Save(split);
+            }
+            else
+            {
+                settings.HostCharacter = settings.HostCharacter == name ? "" : name;
+                settings.Save();
+                if (both && settings.HostCharacter.Length > 0 && split.Player2Survivor == name) { split.Player2Survivor = ""; SplitScreen.Save(split); }
+            }
             UpdateRoster();
         }
 

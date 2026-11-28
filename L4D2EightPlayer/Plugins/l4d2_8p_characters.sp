@@ -22,11 +22,13 @@
  * gamedata l4d2_8p_characters.txt), and they stay in their ready pose. Clearing m_isCalm afterwards isn't
  * enough: PostThink updates the animation right after asking, and clients follow the server's animation.
  *
- * Picking: !char (or !survivor) opens a menu of the eight; a character another player has is greyed out with
- * their name, and one a bot has swaps with the bot. The menu also opens once by itself when a player first
- * joins the survivors. The host can choose theirs in the Manager (l4d2_8p_characters_host_id/_host_pick): it's
- * kept for them, so nobody else can pick it, and they get it when they join. Picks are remembered by Steam ID
- * like everything else here, so they last across chapters. Admins can move anyone with sm_8ppick.
+ * Picking happens in the app. The host's pick (l4d2_8p_characters_host_id/_host_pick) is kept for them, so nobody
+ * else can take it, and they get it when they join. Everyone else's, and the second player's of a split screen,
+ * comes with their game as user info (l4d2_8p_survivor) and is theirs when they join if it's free. Picks are
+ * remembered by Steam ID, so they last across chapters (a split screen's second player has none: their app pick
+ * counts each chapter instead). In game, !char (or !survivor) opens a menu of the eight; a character another
+ * player has is greyed out with their name, and one a bot has swaps with the bot. The menu no longer opens by
+ * itself (l4d2_8p_characters_pick_menu 1 brings that back). Admins can move anyone with sm_8ppick.
  *
  * Requires Left 4 DHooks (survivor set of the map).
  */
@@ -38,7 +40,7 @@
 #include <dhooks>
 #include <left4dhooks>
 
-#define PLUGIN_VERSION "1.2.0"
+#define PLUGIN_VERSION "1.3.0"
 #define TEAM_SURVIVOR  2
 #define TEAM_HOLDOUT   4   // The Passing's L4D1 NPCs
 #define CAST           8
@@ -96,7 +98,7 @@ public void OnPluginStart()
 	g_cvEnable = CreateConVar("l4d2_8p_characters_enable", "1", "Give every survivor their own character (1 = on, 0 = off).", FCVAR_NOTIFY, true, 0.0, true, 1.0);
 	g_cvL4D1Cast = CreateConVar("l4d2_8p_characters_other_cast", "1", "Use the other game's cast once the map's four are taken (1 = all 8 characters, 0 = only the map's four).", FCVAR_NOTIFY, true, 0.0, true, 1.0);
 	g_cvReadyPose = CreateConVar("l4d2_8p_characters_l4d1_ready_pose", "1", "Keep the L4D1 cast out of their calm animations, which hold some weapons straight up through the body (1 = on, 0 = off).", FCVAR_NOTIFY, true, 0.0, true, 1.0);
-	g_cvMenu = CreateConVar("l4d2_8p_characters_pick_menu", "1", "Open the survivor menu by itself when a player first joins the survivors (1 = on, 0 = only with !char).", FCVAR_NOTIFY, true, 0.0, true, 1.0);
+	g_cvMenu = CreateConVar("l4d2_8p_characters_pick_menu", "0", "Open the survivor menu by itself when a player first joins the survivors (1 = on, 0 = only with !char: players pick in the app).", FCVAR_NOTIFY, true, 0.0, true, 1.0);
 	g_cvHostId = CreateConVar("l4d2_8p_characters_host_id", "", "The host's Steam ID (STEAM_1:x:y), written by the Manager.", FCVAR_PROTECTED);
 	g_cvHostPick = CreateConVar("l4d2_8p_characters_host_pick", "", "The host's survivor (nick, rochelle, coach, ellis, bill, zoey, francis, louis; empty = any). Kept for the host.", FCVAR_NOTIFY);
 	AutoExecConfig(true, "l4d2_8p_characters");
@@ -194,10 +196,15 @@ int NumberFor(int entry, bool l4d1Map, bool holdout)
 	return entry;
 }
 
-/** A player's Steam ID, in one form ("STEAM_0:" and "STEAM_1:" are the same account). */
+/**
+ * A player's Steam ID, in one form ("STEAM_0:" and "STEAM_1:" are the same account). False for anyone without one
+ * of their own: bots, and the second player of a split-screen PC ("STEAM_ID_LAN"), who keeps the survivor they're
+ * given (the pick menu would show on both halves of that screen) and isn't remembered under a shared ID.
+ */
 bool AuthOf(int client, char[] auth, int size)
 {
 	if (IsFakeClient(client) || !GetClientAuthId(client, AuthId_Steam2, auth, size, false)) return false;
+	if (strncmp(auth, "STEAM_", 6) != 0 || (auth[6] != '0' && auth[6] != '1') || auth[7] != ':') return false;
 	if (strncmp(auth, "STEAM_0:", 8) == 0) auth[6] = '1';
 	return true;
 }
@@ -244,13 +251,28 @@ int ReservedForHost()
 	return HostPick();
 }
 
+/**
+ * A player's own pick from the app, which their game carries as user info ("setinfo l4d2_8p_survivor zoey"; the second
+ * player of a split screen through "cmd2 setinfo"). -1 for none, or a bot.
+ */
+int ClientPick(int client)
+{
+	if (IsFakeClient(client)) return -1;
+	char pick[16];
+	if (!GetClientInfo(client, "l4d2_8p_survivor", pick, sizeof(pick))) return -1;
+	TrimString(pick);
+	return EntryNamed(pick);
+}
+
 bool Remembered(int client, int &entry)
 {
 	char auth[32];
-	if (!AuthOf(client, auth, sizeof(auth))) return false;
-	if (g_hRemembered.GetValue(auth, entry) && entry >= 0 && entry < CAST) return true;
-	// the host's first appearance: their pick from the Manager
-	entry = IsHost(client) ? HostPick() : -1;
+	bool authed = AuthOf(client, auth, sizeof(auth));
+	if (authed && g_hRemembered.GetValue(auth, entry) && entry >= 0 && entry < CAST) return true;
+	// a first appearance: the host's pick from the Manager, else the player's own from the app. A split screen's
+	// second player has no Steam ID to be remembered by, so their pick from the app counts every chapter.
+	entry = authed && IsHost(client) ? HostPick() : -1;
+	if (entry < 0) entry = ClientPick(client);
 	return entry >= 0;
 }
 

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using L4D2EightPlayer.Core;
 using L4D2EightPlayer.UI.Themes;
@@ -111,6 +112,91 @@ namespace L4D2EightPlayer.UI
             var c = new GameCheck { Text = text, AutoSize = true, MaximumSize = Sz(Width760, 0), Font = Theme.Body(10f), Margin = P(0, 6, 0, 10) };
             c.CheckedChanged += (s, e) => { if (!Loading) changed(c.Checked); };
             return Add(c);
+        }
+
+        /// <summary>
+        /// SPLIT SCREEN: two players on this PC with a controller each (SplitScreen): the switch, how the screen splits,
+        /// player 2's name, and which controllers are plugged in, with anything that would stop them reaching the game.
+        /// </summary>
+        static readonly string[] SurvivorLabels = { "Any", "Nick", "Rochelle", "Coach", "Ellis", "Bill", "Zoey", "Louis", "Francis" };
+        static Pills SurvivorPills(string name) =>
+            new Pills(new[] { "" }.Concat(SplitScreen.Survivors).ToArray(), SurvivorLabels, 720) { Margin = P(0, 0, 0, 8), AccessibleName = name };
+        static int SurvivorIndex(string s) => Array.IndexOf(SplitScreen.Survivors, SplitScreen.Survivor(s)) + 1;
+
+        /// <summary>
+        /// YOUR SURVIVOR (the Join side): who you play when you join. Your game carries the pick (l4d2_8p_survivor) and
+        /// the server gives it to you if it's free. The host's own pick is on their Play tab.
+        /// </summary>
+        public void AddMySurvivor()
+        {
+            Section("YOUR SURVIVOR");
+            Note("Who you play when you join. The server gives you this survivor if it's free (the host's own pick is kept for them), otherwise a free one. In game, typing !char opens a menu to change.");
+            var pick = SurvivorPills("Your survivor");
+            pick.SelectedIndexChanged += (s, e) => { if (Loading || pick.SelectedIndex < 0) return; var q = SplitScreen.Load(); q.MySurvivor = (string)pick.SelectedItem; SplitScreen.Save(q); };
+            Add(pick);
+            Refreshing += (s, e) => pick.SelectedIndex = SurvivorIndex(SplitScreen.Load().MySurvivor);
+        }
+
+        public void AddSplitScreen(bool host)
+        {
+            Section("SPLIT SCREEN");
+            Note("Two players on this PC, one controller each: the first controller plays the top half of the screen (or the left), the second the other half. " +
+                 "Any mix of controllers works. Xbox controllers work as they are; PlayStation, Switch and other controllers go through Steam Input, which has to be on for Left 4 Dead 2.");
+            var on = Check(host ? "Launch L4D2 & join with split screen (two players on this PC)" : "Join with split screen (two players on this PC)",
+                v => { var q = SplitScreen.Load(); q.On = v; SplitScreen.Save(q); });
+            var screen = new Pills(new[] { "0", "1", "2" }, new[] { "Automatic", "Top and bottom", "Side by side" }, 420) { Margin = P(0), AccessibleName = "How the screen splits" };
+            screen.SelectedIndexChanged += (s, e) => { if (Loading || screen.SelectedIndex < 0) return; var q = SplitScreen.Load(); q.Split = screen.SelectedIndex; SplitScreen.Save(q); };
+            Add(Row(Line("SCREEN", Theme.BodyBold(8.5f), Theme.Muted, P(0, 9, 14, 0)), screen));
+            var name = new TextBox { Width = S(260), Font = Theme.Body(10.5f), BackColor = Theme.Console, ForeColor = Theme.Bone, BorderStyle = BorderStyle.FixedSingle, MaxLength = 32, Margin = P(0, 4, 0, 0), AccessibleName = "Player 2's name" };
+            void SaveName()
+            {
+                var q = SplitScreen.Load();
+                var n = name.Text.Trim();
+                if (n.Length == 0) n = name.Text = "Player 2";
+                if (q.Player2Name != n) { q.Player2Name = n; SplitScreen.Save(q); }
+            }
+            name.Leave += (s, e) => SaveName();
+            name.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveName(); } };
+            Add(Row(Line("PLAYER 2'S NAME", Theme.BodyBold(8.5f), Theme.Muted, P(0, 9, 14, 0)), name));
+            Add(Line("PLAYER 2'S SURVIVOR", Theme.BodyBold(8.5f), Theme.Muted, P(0, 6, 0, 4)));
+            var p2 = SurvivorPills("Player 2's survivor");
+            p2.SelectedIndexChanged += (s, e) => { if (Loading || p2.SelectedIndex < 0) return; var q = SplitScreen.Load(); q.Player2Survivor = (string)p2.SelectedItem; SplitScreen.Save(q); };
+            Add(p2);
+            var pads = Add(Line("", Theme.Body(10f), Theme.Bone, P(0, 4, 0, 4)));
+            var problems = Add(Line("", Theme.Body(10f), Theme.Amber, P(0, 0, 0, 6)));
+            problems.Visible = false;
+            bool checking = false;
+            async Task CheckPads()
+            {
+                if (checking) return;
+                checking = true;
+                pads.Text = "Looking for controllers…";
+                try
+                {
+                    var (list, si) = await Task.Run(() => (SplitScreen.Controllers(), SplitScreen.SteamInput()));
+                    if (IsDisposed) return;
+                    pads.Text = list.Count == 0 ? "No controllers are plugged in."
+                        : "Plugged in: " + string.Join(", ", list.Select(x => x + (x.NeedsSteamInput ? " through Steam Input" : ""))) + ".";
+                    var found = SplitScreen.Problems(list, si);
+                    problems.Text = string.Join(Environment.NewLine, found);
+                    problems.Visible = found.Count > 0;
+                }
+                finally { checking = false; }
+            }
+            Add(Row(Button("Check controllers again", ButtonKind.Ghost, () => _ = CheckPads())));
+            Note((host
+                    ? "Launch L4D2 & join then starts the game through Steam first (that's how Steam Input reaches it), then your server, then both players join. Your server has to use port " + SplitScreen.Port + "."
+                    : "Join game then sends both players to the server. Only servers on port " + SplitScreen.Port + " can be joined this way (the game's split-screen join can't be given another port).") +
+                 " Plug both controllers in before the game starts. While you play, the game's controller settings replace your keyboard bindings; the app puts them back when the game closes.");
+            Refreshing += (s, e) =>
+            {
+                var q = SplitScreen.Load();
+                on.Checked = q.On;
+                screen.SelectedIndex = Math.Max(0, Math.Min(2, q.Split));
+                if (!name.Focused) name.Text = string.IsNullOrWhiteSpace(q.Player2Name) ? "Player 2" : q.Player2Name;
+                p2.SelectedIndex = SurvivorIndex(q.Player2Survivor);
+                _ = CheckPads();
+            };
         }
 
         /// <summary>
