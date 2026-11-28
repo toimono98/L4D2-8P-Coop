@@ -118,7 +118,7 @@ namespace L4D2EightPlayer.UI
             tabs.Add(settingsPage = new SettingsPage(
                 "New here, or want a reminder? The tour walks through setting up the server, checking mods, picking skins and inviting friends.",
                 () => { tabs.SelectedIndex = TabSetup; BeginInvoke((Action)StartTour); },
-                p => { p.AddSplitScreen(host: true); p.AddTabOrder(nav, TabOrder.Side.Host); }));
+                p => p.AddTabOrder(nav, TabOrder.Side.Host)));
 
             // docked last-added first: the nav on top, the status bar at the very bottom, the log drawer above it
             Controls.Add(tabs);
@@ -650,7 +650,7 @@ namespace L4D2EightPlayer.UI
             var right = Stack(P(0));
             right.AutoSize = true;
             Theme.DarkScrollbars(right);
-            for (int i = 0; i < 5; i++) right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            for (int i = 0; i < 7; i++) right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             var camp = new Card("Campaign") { Dock = DockStyle.Fill, AutoSize = true };
             var cc = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoSize = true, Margin = P(0) };
@@ -691,6 +691,11 @@ namespace L4D2EightPlayer.UI
             right.Controls.Add(SettingRow("Bot fill", "Bots hold every empty slot", chkFill = new ToggleSwitch { AccessibleName = "Bot fill" }), 0, 2);
             new ToolTip().SetToolTip(chkFill, "On: the round starts with a full team and bots hold every empty slot; joining players take them over.\nOff: the game's normal 4 survivors; extra survivors appear only when players 5+ join.");
 
+            // split screen: two players on this PC (folds away like More settings)
+            var (splitToggle, splitBox) = BuildSplitScreenFold();
+            right.Controls.Add(splitToggle, 0, 3);
+            right.Controls.Add(splitBox, 0, 4);
+
             // everything else folds away: most groups never change it
             var more = Stack(P(0), autoSize: true);
             more.Visible = false;
@@ -699,8 +704,8 @@ namespace L4D2EightPlayer.UI
             moreToggle.AutoSizeLocked = true;
             moreToggle.Margin = P(0, 0, 0, 10);
             moreToggle.Click += (s, e) => { more.Visible = !more.Visible; moreToggle.Text = more.Visible ? "More settings ▾" : "More settings ▸"; };
-            right.Controls.Add(moreToggle, 0, 3);
-            right.Controls.Add(more, 0, 4);
+            right.Controls.Add(moreToggle, 0, 5);
+            right.Controls.Add(more, 0, 6);
             moreSettings = more;
             btnMore = moreToggle;
 
@@ -881,6 +886,12 @@ namespace L4D2EightPlayer.UI
             var split = settings.Mode == "dedicated" ? SplitScreen.Load() : null;
             if (split != null && !split.On) split = null;
             if (pickFor != null) pickFor.Visible = split != null;
+            if (cmbPlayer2Survivor != null && !splitLoading)
+            {
+                splitLoading = true;
+                try { cmbPlayer2Survivor.SelectedIndex = Array.IndexOf(SplitScreen.Survivors, SplitScreen.Survivor(SplitScreen.Load().Player2Survivor)) + 1; }
+                finally { splitLoading = false; }
+            }
             int humans = live ? names.Count : split != null ? 2 : 1;
             int filled = 0;
             for (int i = 0; i < slots; i++) if (i < humans || fill || i < 4) filled++;

@@ -1243,7 +1243,7 @@ namespace L4D2EightPlayer.UI
             var why = SplitScreen.CantJoin(settings.Port);
             if (why != null)
             {
-                MessageBox.Show(this, why + "\n\nSet the port to " + SplitScreen.Port + " on the Play tab (More settings), or turn split screen off in Settings.", Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, why + "\n\nSet the port to " + SplitScreen.Port + " on the Play tab (More settings), or turn split screen off (Play tab, Split screen).", Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             if (serverProcess != null && !serverProcess.HasExited)

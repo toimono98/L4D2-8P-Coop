@@ -69,11 +69,13 @@ namespace L4D2EightPlayer.UI
                 SplitScreen.Override = new SplitScreen.Prefs { On = true, Player2Survivor = "zoey" };
                 AuditMode("dedicated"); tabs.SelectedIndex = TabPlay; pickFor.SelectedIndex = 1; UpdateRoster(); await Task.CompletedTask;
             }),
-            ("settings-tab-split-screen", async () =>
+            ("play-split-screen-fold", async () =>
             {
-                pickFor.SelectedIndex = 0; tabs.SelectedIndex = TabSettings; settingsPage.RefreshAll();
-                settingsPage.AutoScrollPosition = new System.Drawing.Point(0, L4D2EightPlayer.UI.Themes.Ui.S(560)); await Task.Delay(1500);
+                pickFor.SelectedIndex = 0;
+                if (!splitFold.Visible) btnSplit.PerformClick();
+                await Task.Delay(1500);   // the controllers are looked up in the background
             }),
+            ("play-split-screen-fold-closed", async () => { if (splitFold.Visible) btnSplit.PerformClick(); SplitScreen.Override = null; UpdateRoster(); await Task.CompletedTask; }),
             ("settings-tab-bottom", async () => { settingsPage.AutoScrollPosition = new System.Drawing.Point(0, 10000); await Task.CompletedTask; }),
             // the narrowest window: the five tabs and HOST | JOIN must all still fit in the top bar
             ("narrow-window-skins", async () => { var top = TopLevelControl as Form ?? this; top.WindowState = FormWindowState.Normal; top.Size = top.MinimumSize; await Task.Delay(300); }),

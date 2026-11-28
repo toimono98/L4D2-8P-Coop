@@ -319,7 +319,7 @@ A host with many mods makes the list long: the whole Join page scrolls, so every
 
 ## Split screen (two players on one PC)
 
-**Settings › Split screen** (on either side) lets two people play from one PC with a controller each, using the game's own split screen. The first controller plays the top half of the screen (or the left half), the second plays the other half. Each player is a separate survivor on the server and takes one of the 8 slots.
+**Split screen** (on the Host side, a fold on the Play tab above More settings; on the Join side, Settings › Split screen) lets two people play from one PC with a controller each, using the game's own split screen. The first controller plays the top half of the screen (or the left half), the second plays the other half. Each player is a separate survivor on the server and takes one of the 8 slots.
 
 - **Controllers:** any mix works, for example a DualSense and an Xbox controller, or a Switch Pro Controller and a DualShock 4.
   - Xbox controllers (and others in Xbox mode) work as they are.
