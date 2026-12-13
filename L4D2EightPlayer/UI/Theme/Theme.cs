@@ -18,15 +18,17 @@ namespace L4D2EightPlayer.UI.Themes
     {
         public static readonly Color Ground = Hex("#141110");
         public static readonly Color Header = Hex("#1a1614");
-        public static readonly Color Panel = Hex("#1f1b18");
+        public static readonly Color Panel = Hex("#1c1916");
         public static readonly Color Panel2 = Hex("#26211d");
         public static readonly Color Console = Hex("#0f0d0c");
-        public static readonly Color Line = Hex("#3d352d");
-        public static readonly Color LineSoft = Hex("#2b2521");
+        public static readonly Color Line = Hex("#38312b");
+        public static readonly Color LineSoft = Hex("#2a2420");
         public static readonly Color Bone = Hex("#ebe3d2");
         public static readonly Color BoneText = Hex("#f5efe3");
         public static readonly Color Muted = Hex("#b0a594");
         public static readonly Color Bot = Hex("#5a4f44");
+        /// <summary>The quietest text: meta, counts, hints.</summary>
+        public static readonly Color Faint = Hex("#8a8073");
         public static readonly Color Red = Hex("#a8231b");
         public static readonly Color RedHover = Hex("#bf2c22");
         public static readonly Color RedShadow = Hex("#5c120d");
@@ -39,7 +41,13 @@ namespace L4D2EightPlayer.UI.Themes
 
         // ------------------------------------------------------------------ fonts
 
-        static readonly PrivateFontCollection Fonts = new PrivateFontCollection();
+        /// <summary>
+        /// One collection per font file. GDI+ drops fonts from a collection that holds several faces of one family
+        /// (Barlow's three weights): everything added after them went missing, so Oswald and Rubik Dirt fell back
+        /// to Bahnschrift and Impact. (Barlow-SemiBold.ttf is named "Barlow SemiBold" in its own name table, so
+        /// GDI and GDI+ both see it as a family of its own instead of a 600 weight they can't ask for.)
+        /// </summary>
+        static readonly List<PrivateFontCollection> Fonts = new List<PrivateFontCollection>();
         static readonly List<IntPtr> Pinned = new List<IntPtr>();
         static bool loaded;
 
@@ -82,16 +90,20 @@ namespace L4D2EightPlayer.UI.Themes
                     Pinned.Add(ptr);
                     uint count = 0;
                     AddFontMemResourceEx(ptr, (uint)data.Length, IntPtr.Zero, ref count);
-                    Fonts.AddMemoryFont(ptr, data.Length);
+                    var one = new PrivateFontCollection();
+                    one.AddMemoryFont(ptr, data.Length);
+                    Fonts.Add(one);
                 }
                 catch { /* keep going: the fallback font covers it */ }
             }
         }
 
-        static FontFamily Family(string name, string fallback)
+        /// <summary>The embedded family with this name, preferring the file that has the style (Barlow is three files).</summary>
+        static FontFamily Family(string name, string fallback, FontStyle style)
         {
             LoadFonts();
-            return Fonts.Families.FirstOrDefault(f => f.Name == name)
+            var mine = Fonts.SelectMany(c => c.Families).Where(f => f.Name == name).ToList();
+            return mine.FirstOrDefault(f => f.IsStyleAvailable(style)) ?? mine.FirstOrDefault()
                 ?? FontFamily.Families.FirstOrDefault(f => f.Name == fallback)
                 ?? FontFamily.GenericSansSerif;
         }
@@ -102,7 +114,7 @@ namespace L4D2EightPlayer.UI.Themes
         {
             var key = family + "|" + pt + "|" + style;
             if (Cache.TryGetValue(key, out var f)) return f;
-            var fam = Family(family, fallback);
+            var fam = Family(family, fallback, style);
             if (!fam.IsStyleAvailable(style))
                 style = new[] { FontStyle.Regular, FontStyle.Bold }.First(fam.IsStyleAvailable);
             // Points already follow the system DPI; Ui.Test adds the audit's simulated scale.
@@ -115,13 +127,14 @@ namespace L4D2EightPlayer.UI.Themes
         public static Font Stencil(float pt) => Make("Oswald Medium", "Bahnschrift", pt, FontStyle.Regular);
         public static Font Body(float pt) => Make("Barlow", "Segoe UI", pt, FontStyle.Regular);
         public static Font BodySemi(float pt) => Make("Barlow SemiBold", "Segoe UI Semibold", pt, FontStyle.Regular);
-        public static Font BodyBold(float pt) => Make("Barlow", "Segoe UI", pt, FontStyle.Bold);
+        /// <summary>Emphasis in the body face: SemiBold (600), never heavier.</summary>
+        public static Font BodyBold(float pt) => Make("Barlow SemiBold", "Segoe UI Semibold", pt, FontStyle.Regular);
         /// <summary>Rubik Dirt: the distressed, spray-painted notes.</summary>
         public static Font Graffiti(float pt) => Make("Rubik Dirt", "Impact", pt, FontStyle.Regular);
         public static Font Mono(float pt) => Make("Consolas", "Courier New", pt, FontStyle.Regular);
 
-        /// <summary>Small, widely tracked caps label ("CAMPAIGN", "RADIO LOG").</summary>
-        public static string Caps(string s) => string.Join(" ", (s ?? "").ToUpperInvariant().ToCharArray());
+        /// <summary>A small label ("Step 1 of 4"): sentence case, as written.</summary>
+        public static string Caps(string s) => s ?? "";
 
         // ------------------------------------------------------------------ styling
 
@@ -281,9 +294,9 @@ namespace L4D2EightPlayer.UI.Themes
                         if (n.Controls.Count > 0 && n.Tag as string != "themed") { n.Tag = "themed"; PaintOver.Attach(n.Controls[0], PaintSpinner); }
                         break;
                     case LinkLabel ll:
-                        ll.LinkColor = Amber;
-                        ll.ActiveLinkColor = Hex("#f2c374");
-                        ll.VisitedLinkColor = Amber;
+                        ll.LinkColor = Bone;
+                        ll.ActiveLinkColor = BoneText;
+                        ll.VisitedLinkColor = Bone;
                         ll.BackColor = Color.Transparent;
                         break;
                     case CheckBox cbx:

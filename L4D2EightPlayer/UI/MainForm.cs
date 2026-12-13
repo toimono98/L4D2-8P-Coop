@@ -114,11 +114,11 @@ namespace L4D2EightPlayer.UI
                 Info($"Custom campaigns: {string.Join(", ", customCampaigns.Select(c => c.Title + " (" + c.FirstMap + ")"))}.");
         }
 
-        /// <summary>The campaign's name for a map: official, an installed custom campaign, or "CUSTOM MAP".</summary>
+        /// <summary>The campaign's name for a map: official, an installed custom campaign, or "Custom map".</summary>
         string CampaignTitle(string map)
         {
             var c = Campaigns.ForMap(Campaigns.Official, map) ?? Campaigns.ForMap(customCampaigns, map);
-            return c != null ? c.Title.ToUpperInvariant() : "CUSTOM MAP";
+            return c != null ? c.Title : "Custom map";
         }
 
         /// <summary>
@@ -140,7 +140,7 @@ namespace L4D2EightPlayer.UI
             cmbCampaign.SelectedItem = current;
             FillChapters(current, map);
             loading = was;
-            lblCampaign.Text = current.Title.ToUpperInvariant();
+            lblCampaign.Text = current.Title;
             cmbCampaign.DropDownWidth = Math.Max(cmbCampaign.Width, list.Max(c => TextRenderer.MeasureText(c.Title, cmbCampaign.Font).Width) + UI.Themes.Ui.S(30));
         }
 
@@ -321,7 +321,7 @@ namespace L4D2EightPlayer.UI
             var gameOk = GameLocator.IsGameDir(settings.GamePath);
             lblGameStatus.Text = gameOk
                 ? "L4D2 " + (GameLocator.PatchVersion(settings.GamePath) ?? "") + " found" + (Launcher.GameRunning() ? " · running" : "")
-                : "L4D2 NOT FOUND · CLICK DETECT OR BROWSE";
+                : "Left 4 Dead 2 not found · click Detect or Browse";
             lblGameStatus.ForeColor = gameOk ? Theme.Muted : Theme.Amber;
 
             txtServer.Enabled = btnServerBrowse.Enabled = !listen;
@@ -777,8 +777,17 @@ namespace L4D2EightPlayer.UI
             await RunScan(auto: true, quiet: true);
         }
 
+        static void Light(Tile t, bool on, Color fill, Color border, Color number)
+        {
+            t.Fill = on ? fill : Theme.Panel;
+            t.Border = on ? border : Theme.LineSoft;
+            t.NumberColor = on ? number : Theme.Muted;
+            t.LabelColor = on ? (fill == Theme.Red ? Theme.BoneText : Theme.Bone) : Theme.Faint;
+            t.Invalidate();
+        }
+
         static string Verdict(Finding f) =>
-            f.Severity == Severity.Problem ? "PROBLEM: " + f.Details.FirstOrDefault()
+            f.Severity == Severity.Problem ? "Problem: " + f.Details.FirstOrDefault()
             : f.Severity == Severity.Warning ? "warning: " + f.Details.FirstOrDefault()
             : "compatible with 8 players";
 
@@ -788,14 +797,15 @@ namespace L4D2EightPlayer.UI
             lvFindings.Items.Clear();
             foreach (var f in findings)
             {
-                string status = f.Severity == Severity.Problem ? "PROBLEM" : f.Severity == Severity.Warning ? "WARNING" : f.Severity == Severity.Info ? "NOTE" : "CLEAR";
+                // only what needs a look says so; a clean mod leaves the column empty
+                string status = f.Severity == Severity.Problem ? "Problem" : f.Severity == Severity.Warning ? "Warning" : f.Severity == Severity.Info ? "Note" : "";
                 var rated = RatingFor(f);
-                var item = new ListViewItem(new[] { rated == null ? "" : RatingStyle.Dot(rated.Rating), status, f.Kind.ToUpperInvariant(), (f.IsNew ? "NEW · " : "") + f.Name, f.Summary ?? "" })
+                var item = new ListViewItem(new[] { rated == null ? "" : RatingStyle.Dot(rated.Rating), status, f.Kind, (f.IsNew ? "New · " : "") + f.Name, f.Summary ?? "" })
                 {
                     Tag = f, UseItemStyleForSubItems = false,
                     ToolTipText = f.Name + (string.IsNullOrEmpty(f.Summary) ? "" : Environment.NewLine + f.Summary) + (rated == null ? "" : Environment.NewLine + rated.Name + ": " + rated.Why),
                 };
-                var statusColor = f.Severity == Severity.Problem ? Theme.Hex("#ff8a7a") : f.Severity == Severity.Warning ? Theme.Amber : Theme.Muted;
+                var statusColor = f.Severity == Severity.Problem ? Theme.Hex("#ff8a7a") : f.Severity == Severity.Warning ? Theme.Amber : Theme.Faint;
                 item.ForeColor = rated == null ? Theme.Muted : RatingStyle.Color(rated.Rating);
                 item.SubItems[1].ForeColor = statusColor;
                 item.SubItems[2].ForeColor = Theme.Muted;
@@ -811,6 +821,9 @@ namespace L4D2EightPlayer.UI
             lblSummary.Text = p + w == 0 ? "No problems found" : $"{p} problem(s), {w} warning(s)";
             tileProblems.Count = p;
             tileWarnings.Count = w;
+            // a tile lights up only when it has something in it: red for problems, amber for warnings
+            Light(tileProblems, p > 0, Theme.Red, Theme.Red, Theme.BoneText);
+            Light(tileWarnings, w > 0, Theme.WarningBg, Theme.Amber, Theme.Amber);
             tileClear.Count = findings.Count(f => f.Severity <= Severity.Info && (f.Kind == "Addon" || f.Kind == "Plugin"));
             nav.SetItem(1, p > 0 ? $"Mods ({p})" : "Mods");
             ShowFindingDetail(SelectedFinding());
@@ -877,7 +890,7 @@ namespace L4D2EightPlayer.UI
             btnJoin.Enabled = !busy && !starting;
             btnStop.Enabled = running;
             btnJoin.Text = listen ? "Launch L4D2 to host" : "Launch L4D2 & join";
-            lblServerState.Text = listen ? "⚠ YOUR GAME RUNS -INSECURE (NO VAC) WHILE YOU HOST" : "✔ YOUR GAME STAYS VAC-SECURE · THE MODS RUN ON THE SERVER";
+            lblServerState.Text = listen ? "Your game runs -insecure (no VAC) while you host" : "Your game stays VAC-secure. The mods run on the server";
             lblServerState.ForeColor = listen ? Theme.Amber : Theme.Muted;
             rbLobby.Enabled = !listen && settings.Internet;
             rbDirect.Visible = rbLobby.Visible = joinMethodBox.Visible = settings.Internet && !listen;
@@ -918,33 +931,33 @@ namespace L4D2EightPlayer.UI
             var nl = Environment.NewLine;
             var addr = (ip ?? "<your public IP>") + ":" + settings.Port;
             if (settings.NetworkMode == "local")
-                return "JUST ME" + nl +
+                return "Just me" + nl +
                        (settings.Mode == "listen" ? "1. Click 'Launch L4D2 to host', then start a game with Local Server." : "1. Click 'Launch L4D2 & join'. The server starts and you connect automatically.") + nl +
                        "2. Turn on Bot fill to see a full team of 8 survivors." + nl + nl +
                        "Use this to try new maps and mods before inviting friends. Switch to Internet or LAN only when they're ready to join." + nl + nl +
                        "The server stays off the internet. Someone on your own network could still join if they know your address; set a password to stop that.";
             if (settings.NetworkMode == "lan")
-                return "LAN ONLY" + nl +
+                return "LAN only" + nl +
                        (settings.Mode == "listen" ? "1. Click 'Launch L4D2 to host'." : "1. Click 'Launch L4D2 & join'.") + nl +
                        "2. Friends on the same network open the console (~) and type:" + nl + nl +
                        $"      connect {Launcher.LanAddress()}:{(settings.Mode == "listen" ? 27015 : settings.Port)}" + nl + nl +
                        "   Or they open L4D2 8-Player Co-op, switch to JOIN and click 'Find games on my network'." + nl + nl +
                        "The server stays off the internet: nothing is forwarded on your router.";
             if (settings.Mode == "listen")
-                return "HOSTING FROM YOUR GAME" + nl +
+                return "Hosting from your game" + nl +
                        "1. Click 'Launch L4D2 to host'. The tool switches the mods on and starts the game with -insecure." + nl +
                        "2. Create a lobby (with the 8 Slots Lobby Mod you get 8 slots), choose 'Local Server', invite friends and start." + nl +
                        "3. Players 5-8 get their own survivor automatically." + nl + nl +
                        "When you quit the game, the tool switches the mods off again. Don't launch from Steam directly while they are on: -insecure keeps you off VAC-secured servers." + nl + nl +
                        "Your friends only need the same campaign addons; they install nothing else.";
             if (settings.JoinMethod == "lobby")
-                return "STEAM LOBBY" + nl +
+                return "Steam lobby" + nl +
                        "1. Click 'Launch L4D2 & join'. The game starts with mm_dedicated_force_servers pointed at your server." + nl +
                        "2. Create a lobby (8 slots with the 8 Slots Lobby Mod), set Server Type to 'Best Available Dedicated', invite friends and start." + nl +
                        "3. Everyone is sent to your server. Once 4 players are in, l4d_unreservelobby opens the remaining slots." + nl + nl +
                        $"Friends who aren't in the lobby can still join with:  connect {addr}" + nl + nl +
                        "Internet play: Can friends reach you? (under the settings) opens the router port, and Copy invite makes the link for friends.";
-            return "DIRECT CONNECT" + nl +
+            return "Direct connect" + nl +
                    "1. Click 'Launch L4D2 & join'. The server starts and you connect automatically." + nl +
                    "2. Friends open the console (~) and type:" + nl + nl +
                    $"      connect {addr}" + (string.IsNullOrEmpty(settings.Password) ? "" : $";password {settings.Password}") + nl + nl +
@@ -1349,7 +1362,10 @@ namespace L4D2EightPlayer.UI
         void SetBusyUi(bool on, string label)
         {
             foreach (var b in new[] { btnInstall, btnCheckUpdates, btnUninstall, btnUninstallAll, btnScan, btnFix, btnJoin }) b.Enabled = !on;
+            // the progress bar and Cancel are there only while something runs
             btnCancel.Enabled = on;
+            btnCancel.Visible = on;
+            progress.Visible = on;
             lblStatus.Text = on ? label + "..." : lastLine ?? label;
             lblStatus.ForeColor = on ? Theme.Bone : lastColor;
             progress.Marquee = on;

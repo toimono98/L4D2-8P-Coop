@@ -236,6 +236,7 @@ namespace L4D2EightPlayer.UI
                 pic.Save(Path.Combine(work, "left4dead2", "addons", "workshop", "1000000001.jpg"), System.Drawing.Imaging.ImageFormat.Jpeg);
             }
             System.Windows.Forms.Application.EnableVisualStyles();
+            try { System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false); } catch (InvalidOperationException) { }   // text drawn as the app draws it
             // awaits come back to this thread, as they do inside the app's message loop
             System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Forms.WindowsFormsSynchronizationContext());
             var f = new SkinsForm(() => Path.Combine(work, "left4dead2")) { StartPosition = System.Windows.Forms.FormStartPosition.Manual, Location = new System.Drawing.Point(-30000, -30000), ShowInTaskbar = false };

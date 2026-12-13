@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -41,7 +42,7 @@ namespace L4D2EightPlayer.Setup
             if (Height > wa.Height) ClientSize = new Size(ClientSize.Width, wa.Height - chrome);
             body.AutoScroll = true;
             Icon = Theme.AppIcon();
-            header = new NavBar() { Title = "8-PLAYER CO-OP", Subtitle = "LEFT 4 DEAD 2 · SETUP" };
+            header = new NavBar() { Title = "8-PLAYER CO-OP", Subtitle = "Left 4 Dead 2 · Setup" };
             Controls.Add(body);
             Controls.Add(header);
             // an update starts on the side the app opens on now
@@ -65,15 +66,15 @@ namespace L4D2EightPlayer.Setup
             g.Controls.Add(Note((existing == null
                 ? "Only one person in your group hosts; everyone else joins. "
                 : "Already installed in " + existing + ". Pick one to update it. ") +
-                "It's the same app either way, and this only sets the side it opens on: HOST | JOIN at the top of the app switches any time."), 0, 1);
+                "It's the same app either way, and this only sets the side it opens on: Host | Join at the top of the app switches any time."), 0, 1);
 
             var cards = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Margin = P(0, 6, 0, 0) };
             cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             cards.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            cardHost = new PathCard("Host a game", "FOR ONE PERSON IN YOUR GROUP",
+            cardHost = new PathCard("Host a game", "For one person in your group",
                 "Run the server everyone plays on. The app opens on hosting: it downloads and sets up the server mods, starts the server and gives you an invite for your friends.") { Dock = DockStyle.Fill, Margin = P(0, 0, 8, 0) };
-            cardJoin = new PathCard("Join a friend", "FOR EVERYONE ELSE",
+            cardJoin = new PathCard("Join a friend", "For everyone else",
                 "Play on your host's server. The app opens on joining: paste the host's invite, check the server, join. No mods, and your game stays as it is.") { Dock = DockStyle.Fill, Margin = P(8, 0, 0, 0) };
             cards.Controls.Add(cardHost, 0, 0);
             cards.Controls.Add(cardJoin, 1, 0);
@@ -125,7 +126,7 @@ namespace L4D2EightPlayer.Setup
             var opts = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoSize = true, Margin = P(0, 10, 0, 0) };
             opts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             opts.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            opts.Controls.Add(new Label { Text = "INSTALL FOLDER", AutoSize = true, Font = Theme.BodyBold(8.5f), ForeColor = Theme.Muted, Margin = P(0, 0, 0, 4) }, 0, 0);
+            opts.Controls.Add(new Label { Text = "Install folder", AutoSize = true, Font = Theme.BodySemi(10f), ForeColor = Theme.Bone, Margin = P(0, 0, 0, 4) }, 0, 0);
             txtFolder = new TextBox { Dock = DockStyle.Fill, Font = Theme.Body(10f), Text = SetupEngine.DefaultFolder, Margin = P(0, 4, 10, 10) };
             opts.Controls.Add(txtFolder, 0, 1);
             var browse = Btn("Browse", ButtonKind.Ghost, () =>
@@ -153,7 +154,7 @@ namespace L4D2EightPlayer.Setup
             checks.Controls.Add(chkHud);
 
             // how new versions arrive: the app installs them itself, or says they're out and waits for you
-            checks.Controls.Add(new Label { Text = "UPDATES", AutoSize = true, Font = Theme.BodyBold(8.5f), ForeColor = Theme.Muted, Margin = P(0, 12, 0, 6) });
+            checks.Controls.Add(new Label { Text = "Updates", AutoSize = true, Font = Theme.BodySemi(10f), ForeColor = Theme.Bone, Margin = P(0, 12, 0, 6) });
             var updates = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = P(0, 0, 0, 12) };
             cardAutoUpdate = new ChoiceCard("Install updates automatically", "New versions download in the background and install when you close the app") { Width = S(716), Margin = P(0, 0, 0, 6) };
             cardManualUpdate = new ChoiceCard("Let me install updates myself", "The app says when a new version is out; you choose when to install it") { Width = S(716), Margin = P(0) };
@@ -296,7 +297,7 @@ namespace L4D2EightPlayer.Setup
         }
 
         static Label Heading(string text) =>
-            new Label { Text = text.ToUpperInvariant(), AutoSize = true, Font = Theme.Display(22f), ForeColor = Theme.Bone, Margin = P(0, 0, 0, 8) };
+            new Label { Text = text, AutoSize = true, Font = Theme.Display(24f), ForeColor = Theme.Bone, Margin = P(0, 0, 0, 8) };
 
         static Label Note(string text) =>
             new Label { Text = text, AutoSize = true, MaximumSize = Sz(716, 0), Font = Theme.Body(10.5f), ForeColor = Theme.Muted, Margin = P(0, 0, 0, 8) };
@@ -331,17 +332,22 @@ namespace L4D2EightPlayer.Setup
         {
             var g = e.Graphics;
             var r = ClientRectangle;
-            using (var b = new SolidBrush(selected ? Theme.Panel : hover ? Theme.Panel2 : Theme.Header)) g.FillRectangle(b, r);
-            Draw.Border(g, r, selected ? Theme.Bone : Theme.Line, selected ? S(2) : 1);
-            if (selected) using (var b = new SolidBrush(Theme.Red)) g.FillRectangle(b, r.X, r.Y, r.Width, S(5));
-            int pad = S(22), y = S(26);
+            // rounded like the app's cards: a raised surface and a bone edge when picked, with the red mark on the left
+            g.Clear(Draw.SolidBack(this));
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var box = new Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1);
+            Draw.Fill(g, box, Draw.CardRadius, selected ? Theme.Panel2 : hover ? Theme.Panel2 : Theme.Panel);
+            Draw.Outline(g, box, Draw.CardRadius, selected ? Theme.Bone : Theme.Line, selected ? S(2) : 1);
+            if (selected) Draw.Fill(g, new Rectangle(r.X + S(10), r.Y + S(22), S(4), S(40)), S(2), Theme.Red);
+            g.SmoothingMode = SmoothingMode.None;
+            int pad = S(28), y = S(24);
             var tf = Theme.Display(20f);
             var th = Draw.Measure(title, tf).Height;
-            Draw.Text(g, title.ToUpperInvariant(), tf, selected ? Theme.BoneText : Theme.Bone, new Rectangle(pad, y, r.Width - 2 * pad, th), TextFormatFlags.Left | TextFormatFlags.SingleLine);
-            y += th + S(4);
-            var gf = Theme.BodyBold(8.5f);
+            Draw.Text(g, title, tf, Theme.Bone, new Rectangle(pad, y, r.Width - 2 * pad, th), TextFormatFlags.Left | TextFormatFlags.SingleLine);
+            y += th + S(2);
+            var gf = Theme.Body(10f);
             var gh = Draw.Measure(tag, gf).Height;
-            Draw.Text(g, tag, gf, selected ? Theme.Amber : Theme.Muted, new Rectangle(pad, y, r.Width - 2 * pad, gh), TextFormatFlags.Left | TextFormatFlags.SingleLine);
+            Draw.Text(g, tag, gf, Theme.Faint, new Rectangle(pad, y, r.Width - 2 * pad, gh), TextFormatFlags.Left | TextFormatFlags.SingleLine);
             y += gh + S(16);
             Draw.Text(g, detail, Theme.Body(10.5f), Theme.Bone, new Rectangle(pad, y, r.Width - 2 * pad, r.Height - y - pad), TextFormatFlags.Left | TextFormatFlags.WordBreak);
             if (Focused && ShowFocusCues) Draw.FocusRing(g, Rectangle.Inflate(r, -S(4), -S(4)));

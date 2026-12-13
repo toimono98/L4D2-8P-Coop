@@ -149,12 +149,12 @@ namespace L4D2EightPlayer.Join
         void BuildUi()
         {
             // the tabs: joining, your add-ons, your skins, and settings, for friends who only use this side
-            header = new NavBar("Join", "Mods", "Skins", "Settings") { Title = "8-PLAYER CO-OP", Subtitle = "LEFT 4 DEAD 2 · JOIN" };
+            header = new NavBar("Join", "Mods", "Skins", "Settings") { Title = "8-PLAYER CO-OP", Subtitle = "Left 4 Dead 2 · Join" };
             header.Order = TabOrder.Get(TabOrder.Side.Join);   // the user's order (Settings › Tab order); the pages keep their numbers
             UI.UpdateUi.Attach(header);
             // the tour is on the Settings tab (Show the tour), which leaves the header to the tabs
             // the same app hosts: HOST | JOIN swaps to the host window
-            header.Modes = new[] { "HOST", "JOIN" };
+            header.Modes = new[] { "Host", "Join" };
             header.Mode = 1;
             header.ModeClicked += (s, i) => UI.AppWindow.Instance?.Switch(StartMode.Host);
 
@@ -168,7 +168,7 @@ namespace L4D2EightPlayer.Join
             inv.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             inv.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             inv.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            var cap = Caps("Paste the invite your host sent");
+            var cap = new PageTitle("Join your group", "Paste the invite your host sent, then Check") { Margin = P(0, 0, 0, 12) };
             inv.Controls.Add(cap, 0, 0);
             inv.SetColumnSpan(cap, 3);
             txtTarget = new TextBox { Dock = DockStyle.Fill, Font = Theme.Mono(12f), Margin = P(0, 4, 10, 0), AccessibleName = "Invite, IP or connect line" };
@@ -272,7 +272,6 @@ namespace L4D2EightPlayer.Join
             rh.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             rh.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             rh.Controls.Add(Caps("Recent groups"), 0, 0);
-            rh.Controls.Add(new GraffitiLabel("see you in the safe room", 12.5f) { Anchor = AnchorStyles.Right, Angle = -3f }, 1, 0);
             lnkLan = new LinkLabel { Text = "Find games on my network", AutoSize = true, Font = Theme.BodySemi(10f), Margin = P(16, 6, 0, 0), Anchor = AnchorStyles.Right };
             lnkLan.LinkClicked += async (s, e) => await FindLan();
             rh.Controls.Add(lnkLan, 2, 0);
@@ -344,13 +343,13 @@ namespace L4D2EightPlayer.Join
             Size = new Size(Math.Min(Width, wa.Width), Math.Min(Height, wa.Height));
         }
 
-        static Label Caps(string text) => new Label { Text = text.ToUpperInvariant(), AutoSize = true, Font = Theme.BodyBold(8.5f), ForeColor = Theme.Muted, Margin = P(0, 4, 0, 4) };
+        static Label Caps(string text) => new Label { Text = text, AutoSize = true, Font = Theme.BodySemi(10f), ForeColor = Theme.Bone, Margin = P(0, 4, 0, 6) };
 
         static Card Stat(string label, out Label value)
         {
             var c = new Card { Dock = DockStyle.Fill, Height = S(58), BackColor = Theme.Panel, Padding = P(10, 8, 10, 8), Margin = P(0, 0, 8, 0) };
             var f = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = P(0), BackColor = Color.Transparent };
-            f.Controls.Add(new Label { Text = label.ToUpperInvariant(), AutoSize = true, Font = Theme.BodyBold(7.5f), ForeColor = Theme.Muted, Margin = P(0) });
+            f.Controls.Add(new Label { Text = label, AutoSize = true, Font = Theme.Body(9f), ForeColor = Theme.Faint, Margin = P(0) });
             value = new Label { AutoSize = true, Font = Theme.BodyBold(11f), ForeColor = Theme.Bone, Margin = P(0, 2, 0, 0) };
             f.Controls.Add(value);
             c.Controls.Add(f);
@@ -362,7 +361,7 @@ namespace L4D2EightPlayer.Join
             // one pass for the swap, so the server card doesn't flash through
             Draw.Batch(emptyCard.Parent, () =>
             {
-                lblEmptyTitle.Text = title.ToUpperInvariant();
+                lblEmptyTitle.Text = title;
                 lblEmptyBody.Text = body;
                 emptyCard.Visible = true;
                 serverCard.Visible = false;

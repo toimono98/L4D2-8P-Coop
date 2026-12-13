@@ -121,6 +121,7 @@ namespace L4D2EightPlayer
         {
             Directory.CreateDirectory(dir);
             Application.EnableVisualStyles();
+            try { Application.SetCompatibleTextRenderingDefault(false); } catch (InvalidOperationException) { }   // text drawn as the app draws it
             L4D2EightPlayer.UI.Themes.Theme.LoadFonts();
             foreach (var ready in new[] { false, true })
                 using (var f = UpdateUi.DialogFor("9.9.9", ready))
@@ -168,6 +169,7 @@ namespace L4D2EightPlayer
             MainForm.Preview = true; Settings.ReadOnly = true; JoinForm.Preview = true; JoinSettings.ReadOnly = true;
             AppWindow.Test = true;
             Application.EnableVisualStyles();
+            try { Application.SetCompatibleTextRenderingDefault(false); } catch (InvalidOperationException) { }   // text drawn as the app draws it
             var w = AppWindow.Instance = new AppWindow(StartMode.Host, "");
             System.Drawing.Size size = default;
             UI.Themes.Tour tour = null;
@@ -220,6 +222,7 @@ namespace L4D2EightPlayer
         static void JoinShot(string file, bool tour)
         {
             Application.EnableVisualStyles();
+            try { Application.SetCompatibleTextRenderingDefault(false); } catch (InvalidOperationException) { }   // text drawn as the app draws it
             JoinForm.Preview = true;
             var f = new JoinForm("steam://connect/127.0.0.1:27099") { StartPosition = FormStartPosition.Manual, Location = new System.Drawing.Point(-30000, -30000), ShowInTaskbar = false };
             f.Show();

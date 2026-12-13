@@ -56,9 +56,8 @@ namespace L4D2EightPlayer.UI
             head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            head.Controls.Add(new TapeLabel("Add-ons") { Anchor = AnchorStyles.Left | AnchorStyles.Bottom, Margin = P(0, 0, 14, 6) }, 0, 0);
-            var title = new Label { Text = "PICK YOUR MODS", AutoSize = true, Font = Theme.Display(26f), ForeColor = Theme.Bone, Anchor = AnchorStyles.Left | AnchorStyles.Bottom, Margin = P(0, 0, 16, 0) };
-            head.Controls.Add(title, 1, 0);
+            var title = new PageTitle("Pick your mods", "Add-ons in your game") { Anchor = AnchorStyles.Left | AnchorStyles.Bottom };
+            head.Controls.Add(title, 0, 0);
             var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right | AnchorStyles.Bottom, Margin = P(0, 0, 0, 4) };
             conflictsButton = new GameButton("Disable conflicting", ButtonKind.Primary, 10f) { Margin = P(0, 0, 10, 0), Visible = false };
             conflictsButton.Click += async (s, e) =>

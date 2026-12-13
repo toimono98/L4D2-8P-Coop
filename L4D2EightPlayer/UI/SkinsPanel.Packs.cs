@@ -26,10 +26,10 @@ namespace L4D2EightPlayer.UI
         void FillPacks()
         {
             var packs = Packs.Of(inv);
-            AddBreak("PACKS", packs.Count == 0 ? "No packs installed. A pack is one add-on that skins more than one thing (several survivors, a set of guns, a mix)."
+            AddBreak("Packs", packs.Count == 0 ? "No packs installed. A pack is one add-on that skins more than one thing (several survivors, a set of guns, a mix)."
                 : "One add-on that skins several things. Using one turns it on for all of them, and the other skins for those things off.", top: false);
             foreach (var m in packs) list.Controls.Add(PackCardFor(m));
-            AddBreak("WORKSHOP COLLECTIONS", collections.Count == 0 ? "Add a collection by its link to use all of its skins at once." : "Collections you added by link. Their items download when the game starts.", top: true);
+            AddBreak("Workshop collections", collections.Count == 0 ? "Add a collection by its link to use all of its skins at once." : "Collections you added by link. Their items download when the game starts.", top: true);
             foreach (var c in collections) list.Controls.Add(CollectionCardFor(c));
             var add = new PackCard("Add a collection", "Paste a Workshop collection link", Theme.Muted, null, "+") { Selected = packSel == "add", Tag = "add" };
             add.Click += (s, e) => SelectPackItem("add");
@@ -59,7 +59,7 @@ namespace L4D2EightPlayer.UI
             {
                 Selected = packSel == "col:" + c.Saved.Id, Tag = "col:" + c.Saved.Id,
                 On = inUse ? true : partly ? (bool?)null : false,
-                Badge = inUse ? "IN USE" : partly ? "PARTLY ON" : null, BadgeAmber = partly,
+                Badge = inUse ? "In use" : partly ? "Partly on" : null, BadgeAmber = partly,
             };
             card.Click += (s, e) => SelectPackItem("col:" + c.Saved.Id);
             return card;
@@ -100,9 +100,9 @@ namespace L4D2EightPlayer.UI
             else ShowAddCollection();
         }
 
-        Label Heading(string text) => new Label { Text = text.ToUpperInvariant(), AutoSize = true, MaximumSize = Sz(380, 0), Font = Theme.Display(17f), ForeColor = Theme.Bone, Margin = P(0, 0, 0, 4) };
+        Label Heading(string text) => new Label { Text = text, AutoSize = true, MaximumSize = Sz(380, 0), Font = Theme.Display(17f), ForeColor = Theme.Bone, Margin = P(0, 0, 0, 4) };
         Label Line(string text, Color color, int top = 0) => new Label { Text = text, AutoSize = true, MaximumSize = Sz(380, 0), Font = Theme.Body(10f), ForeColor = color, Margin = P(0, top, 0, 6) };
-        Label Small(string text) => new Label { Text = text.ToUpperInvariant(), AutoSize = true, Font = Theme.BodyBold(8f), ForeColor = Theme.Muted, Margin = P(0, 8, 0, 2) };
+        Label Small(string text) => new Label { Text = text, AutoSize = true, Font = Theme.Body(9f), ForeColor = Theme.Faint, Margin = P(0, 8, 0, 2) };
 
         FlowLayoutPanel Buttons(params GameButton[] bs)
         {
@@ -308,7 +308,7 @@ namespace L4D2EightPlayer.UI
             if (thumb == null) Draw.Text(g, (initial ?? "").ToUpperInvariant(), Theme.Display(16f), Theme.Bot, box, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             int x = box.Right + pad, right = r.Width - pad;
             // the badge on the title line: ON, IN USE, PARTLY ON
-            var badge = Badge ?? (On == true ? "ON" : null);
+            var badge = Badge ?? (On == true ? "On" : null);
             if (badge != null)
             {
                 var bf = Theme.BodyBold(7.5f);
@@ -321,7 +321,7 @@ namespace L4D2EightPlayer.UI
             if (Rating.HasValue)
             {
                 var rf = Theme.BodyBold(7.5f);
-                var text = Ratings.Name(Rating.Value).ToUpperInvariant();
+                var text = Ratings.Name(Rating.Value);
                 var sz = Draw.TagSize(text, rf);
                 right -= sz.Width;
                 Draw.TagBox(g, new Rectangle(right, S(10), sz.Width, sz.Height), text, rf, RatingStyle.Color(Rating.Value), Color.Empty, RatingStyle.Text(Rating.Value));
@@ -330,7 +330,7 @@ namespace L4D2EightPlayer.UI
             int w = r.Width - x - pad;
             var nf = Theme.Stencil(11.5f);
             int nh = Draw.Measure("X", nf).Height;
-            Draw.Text(g, title.ToUpperInvariant(), nf, off ? Theme.Muted : Theme.Bone, new Rectangle(x, S(10), Math.Max(0, right - x), nh), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+            Draw.Text(g, title, nf, off ? Theme.Muted : Theme.Bone, new Rectangle(x, S(10), Math.Max(0, right - x), nh), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
             Draw.Text(g, line, Theme.Body(9.5f), lineColor, new Rectangle(x, S(10) + nh + S(2), w, r.Height - nh - S(14)), TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
         }
     }
@@ -359,7 +359,7 @@ namespace L4D2EightPlayer.UI
             {
                 var l = names.ToList();
                 if (l.Count == 0) return;
-                t.Controls.Add(new Label { Text = $"{label} ({l.Count})".ToUpperInvariant(), AutoSize = true, Font = Theme.BodyBold(8f), ForeColor = Theme.Muted, Margin = P(0, 4, 0, 2) });
+                t.Controls.Add(new Label { Text = $"{label} ({l.Count})", AutoSize = true, Font = Theme.Body(9f), ForeColor = Theme.Faint, Margin = P(0, 4, 0, 2) });
                 var shown = string.Join(", ", l.Take(12)) + (l.Count > 12 ? $", and {l.Count - 12} more" : "");
                 t.Controls.Add(new Label { Text = shown, AutoSize = true, MaximumSize = Sz(width, 0), Font = Theme.Body(10.5f), ForeColor = color, Margin = P(0, 0, 0, 6) });
             }

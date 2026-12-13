@@ -47,7 +47,7 @@ namespace L4D2EightPlayer.UI
             foreach (var r in rules)
             {
                 var text = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = P(0, 0, 18, 10), Anchor = AnchorStyles.Left };
-                text.Controls.Add(new Label { Text = r.Title.ToUpperInvariant(), AutoSize = true, Font = Theme.Stencil(11f), ForeColor = Theme.Bone, Margin = P(0) });
+                text.Controls.Add(new Label { Text = r.Title, AutoSize = true, Font = Theme.BodySemi(11f), ForeColor = Theme.Bone, Margin = P(0) });
                 text.Controls.Add(new Label { Text = r.Detail, AutoSize = true, Font = Theme.Body(9f), ForeColor = Theme.Muted, Margin = P(0, 2, 0, 0) });
                 // sized for three digits first so every row's stepper lines up
                 r.Stepper = new Stepper(r.Title) { Minimum = 0, Maximum = 200, Step = 5, Margin = P(0, 0, 0, 10), Anchor = AnchorStyles.Right };

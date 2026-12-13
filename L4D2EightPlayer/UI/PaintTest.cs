@@ -66,6 +66,7 @@ namespace L4D2EightPlayer.UI
             MainForm.Preview = true;
             Settings.ReadOnly = true;
             Application.EnableVisualStyles();
+            try { Application.SetCompatibleTextRenderingDefault(false); } catch (InvalidOperationException) { }   // text drawn as the app draws it
             var wa = Screen.PrimaryScreen.WorkingArea;
             var form = new MainForm { StartPosition = FormStartPosition.Manual, Location = OffScreen ? new Point(-30000, -30000) : new Point(wa.Left, wa.Top), ShowInTaskbar = false };
             var spies = new List<Spy>();
@@ -120,6 +121,7 @@ namespace L4D2EightPlayer.UI
             var xs = new List<int>();
             spy.Painted = () => xs.Add((int)phase.GetValue(meter));
             spy.PaintTimes.Clear();
+            meter.Visible = true;   // shown only while busy
             meter.Marquee = true;
             Pump(3000);
             meter.Marquee = false;

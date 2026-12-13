@@ -51,7 +51,7 @@ namespace L4D2EightPlayer.UI
 
             void Section(string title, string note)
             {
-                t.Controls.Add(Line(title.ToUpperInvariant(), Theme.BodyBold(8.5f), Theme.Amber, P(0, 16, 0, 2)));
+                t.Controls.Add(Line(title, Theme.BodySemi(10f), Theme.Amber, P(0, 16, 0, 2)));
                 if (note != null) t.Controls.Add(Line(note, Theme.Body(9.5f), Theme.Muted, P(0, 0, 0, 6)));
             }
 

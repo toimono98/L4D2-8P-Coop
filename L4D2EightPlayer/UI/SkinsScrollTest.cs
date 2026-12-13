@@ -55,6 +55,7 @@ namespace L4D2EightPlayer.UI
                 SkinPrefs.FilePath = Path.Combine(work, "skins.json");
                 SkinPrefs.ReadOnly = true;
                 Application.EnableVisualStyles();
+                try { Application.SetCompatibleTextRenderingDefault(false); } catch (InvalidOperationException) { }   // text drawn as the app draws it
                 System.Threading.SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
                 void Pump(int ms) { var until = DateTime.Now.AddMilliseconds(ms); while (DateTime.Now < until) { Application.DoEvents(); System.Threading.Thread.Sleep(15); } }
 

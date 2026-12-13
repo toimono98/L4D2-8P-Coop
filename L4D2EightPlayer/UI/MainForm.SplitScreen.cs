@@ -109,6 +109,9 @@ namespace L4D2EightPlayer.UI
             return (toggle, fold);
         }
 
+        /// <summary>How the screen splits, in words, for the fold's summary.</summary>
+        static string SplitModeName(int split) => split == 1 ? "top and bottom" : split == 2 ? "side by side" : "split automatically";
+
         /// <summary>The fold's boxes from splitscreen.json (the Join side may have changed it).</summary>
         void LoadSplitScreen()
         {

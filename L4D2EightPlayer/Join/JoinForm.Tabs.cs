@@ -103,7 +103,7 @@ namespace L4D2EightPlayer.Join
                 () => { joinTabs.SelectedIndex = TabJoin; BeginInvoke((Action)StartTour); },
                 p =>
                 {
-                    p.Section("YOUR GAME");
+                    p.Section("Your game");
                     lblGameFolder = p.Note("");
                     p.Add(SettingsPage.Row(
                         SettingsPage.Button("Change game folder", ButtonKind.Outline, () => { BrowseGame(); RefreshSettings(); }),

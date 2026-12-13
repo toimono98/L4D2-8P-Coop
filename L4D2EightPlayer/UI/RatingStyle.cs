@@ -38,25 +38,25 @@ namespace L4D2EightPlayer.UI
         {
             switch (r)
             {
-                case Rating.Safe: return Theme.Hex("#5b9be8");
-                case Rating.Stable: return Theme.Hex("#5cb85c");
-                case Rating.Moderate: return Theme.Hex("#e8c93a");
-                case Rating.Unstable: return Theme.Hex("#ef7d22");
-                default: return Theme.Hex("#e5483b");
+                case Rating.Safe: return Theme.Hex("#6f9d6a");
+                case Rating.Stable: return Theme.Hex("#9aa25e");
+                case Rating.Moderate: return Theme.Hex("#d2ad48");
+                case Rating.Unstable: return Theme.Hex("#d0793a");
+                default: return Theme.Hex("#d4473d");
             }
         }
 
         /// <summary>Text on the color: dark on the light ones, light on red.</summary>
         public static Color Text(Rating r) => r == Rating.Unsafe ? Theme.BoneText : Theme.Ground;
 
-        public static string Dot(Rating r) => "● " + Ratings.Name(r).ToUpperInvariant();
+        public static string Dot(Rating r) => "● " + Ratings.Name(r);
 
         /// <summary>"KEY ● SAFE ● STABLE ...", each with what it means on hover.</summary>
         public static FlowLayoutPanel Key(Padding margin)
         {
             var key = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = margin, BackColor = System.Drawing.Color.Transparent };
             var tips = new ToolTip();
-            var head = new Label { Text = "RATING KEY", AutoSize = true, Font = Theme.BodyBold(8.5f), ForeColor = Theme.Muted, Margin = P(0, 1, 12, 0) };
+            var head = new Label { Text = "Rating", AutoSize = true, Font = Theme.Body(9.5f), ForeColor = Theme.Faint, Margin = P(0, 1, 12, 0) };
             tips.SetToolTip(head, "Conflicts: other add-ons that are on and replace the same files with different copies.\n" +
                                   "Requirements: what it changes beyond looks (a campaign, a game mode, gameplay scripts, weapon stats, dialogue, animations).\n" +
                                   "Overlaps where both have the same copy of a file are harmless and don't count.");

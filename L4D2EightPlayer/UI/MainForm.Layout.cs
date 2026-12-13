@@ -19,7 +19,9 @@ namespace L4D2EightPlayer.UI
         PageHost tabs;
         NavBar nav;
         TextBox txtGame, txtServer, txtComponentInfo, txtLog, txtFindingDetails, txtJoinInfo, txtServerName, txtPassword, txtLobbyAddress;
-        Label lblGameStatus, lblSetupSummary, lblServerStatus, lblSummary, lblServerState, lblStatus, lblRoster, lblFillNote, lblCampaign, lblConnect, lblFindingTitle, lblFindingPath;
+        Label lblGameStatus, lblSetupSummary, lblServerStatus, lblSummary, lblServerState, lblStatus, lblFillNote, lblCampaign, lblConnect, lblFindingTitle, lblFindingPath;
+        PageTitle lblRoster;
+        Tally rosterTally;
         /// <summary>Split screen: whether a survivor card picks for player 1 or player 2 (shown only then).</summary>
         Pills pickFor;
         ChoiceCard rbDedicated, rbListen, rbDirect, rbLobby;
@@ -96,7 +98,7 @@ namespace L4D2EightPlayer.UI
             UpdateUi.Attach(nav, Info);   // "Version X is out / ready": the update window
             // the tour is on the Settings tab (Show the tour), which leaves the header to the tabs
             // the same app joins friends: HOST | JOIN swaps to the join window (this one stays alive)
-            nav.Modes = new[] { "HOST", "JOIN" };
+            nav.Modes = new[] { "Host", "Join" };
             nav.Mode = 0;
             nav.ModeClicked += (s, i) => AppWindow.Instance?.Switch(StartMode.Join);
 
@@ -142,19 +144,15 @@ namespace L4D2EightPlayer.UI
             t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(220)));
             t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            var caption = SmallCaps("Radio");
-            caption.Anchor = AnchorStyles.Left;
-            caption.Margin = P(0, 0, 14, 0);
             // one line, cut with … when long (the Log button has the whole of it)
             lblStatus = new Label { Text = "Ready.", AutoSize = false, AutoEllipsis = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false, Font = Theme.Body(9.5f), ForeColor = Theme.Muted, Margin = P(0) };
             lblStatus.Height = TextRenderer.MeasureText("Xg", lblStatus.Font).Height + S(4);
             lblStatus.Click += (s, e) => ToggleLog();
-            progress = new Meter { Dock = DockStyle.Fill, Margin = P(12, 10, 12, 10) };
-            btnCancel = new GameButton("Cancel", ButtonKind.Ghost, 9f) { Enabled = false, Margin = P(0, 0, 8, 0) };
+            progress = new Meter { Dock = DockStyle.Fill, Margin = P(12, 12, 12, 12), Visible = false };
+            btnCancel = new GameButton("Cancel", ButtonKind.Ghost, 9f) { Enabled = false, Visible = false, Margin = P(0, 0, 8, 0) };
             btnCancel.Click += (s, e) => cts?.Cancel();
             btnLog = new GameButton("Log ▴", ButtonKind.Ghost, 9f) { Margin = P(0) };
             btnLog.Click += (s, e) => ToggleLog();
-            t.Controls.Add(caption, 0, 0);
             t.Controls.Add(lblStatus, 1, 0);
             t.Controls.Add(progress, 2, 0);
             t.Controls.Add(btnCancel, 3, 0);
@@ -200,7 +198,7 @@ namespace L4D2EightPlayer.UI
 
         static Label Caption(string text) => new Label { Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Font = Theme.BodySemi(10f), ForeColor = Theme.Muted, Margin = P(0, 8, 12, 6) };
 
-        static Label SmallCaps(string text) => new Label { Text = text.ToUpperInvariant(), AutoSize = true, Font = Theme.BodyBold(8.5f), ForeColor = Theme.Muted, Margin = P(0, 0, 0, 6) };
+        static Label SmallCaps(string text) => new Label { Text = text, AutoSize = true, Font = Theme.Body(9.5f), ForeColor = Theme.Muted, Margin = P(0, 0, 0, 6) };
 
         static Label Heading(string text, float pt = 26f) => new Label { Text = text, AutoSize = true, Font = Theme.Display(pt), ForeColor = Theme.Bone, Margin = P(0, 0, 16, 0), Anchor = AnchorStyles.Left | AnchorStyles.Bottom };
 
@@ -220,17 +218,14 @@ namespace L4D2EightPlayer.UI
             return b;
         }
 
-        /// <summary>Tape label + big stencil heading + optional graffiti note on the right.</summary>
-        static TableLayoutPanel HeadingRow(string tape, string heading, Control right = null)
+        /// <summary>The page title (a quiet note above the name) and an optional control on the right.</summary>
+        static TableLayoutPanel HeadingRow(string title, string note, Control right = null)
         {
-            var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, AutoSize = true, Margin = P(0, 0, 0, 14) };
-            t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoSize = true, Margin = P(0, 0, 0, 16) };
             t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            var tl = new TapeLabel(tape) { Anchor = AnchorStyles.Left | AnchorStyles.Bottom, Margin = P(0, 0, 14, 6) };
-            t.Controls.Add(tl, 0, 0);
-            t.Controls.Add(Heading(heading), 1, 0);
-            if (right != null) { right.Anchor = AnchorStyles.Right | AnchorStyles.Bottom; t.Controls.Add(right, 2, 0); }
+            t.Controls.Add(new PageTitle(title, note) { Anchor = AnchorStyles.Left | AnchorStyles.Bottom }, 0, 0);
+            if (right != null) { right.Anchor = AnchorStyles.Right | AnchorStyles.Bottom; t.Controls.Add(right, 1, 0); }
             return t;
         }
 
@@ -260,7 +255,7 @@ namespace L4D2EightPlayer.UI
             g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             lblGameStatus = new Label { AutoSize = true, Font = Theme.Body(9.5f), ForeColor = Theme.Muted, Margin = P(0, 4, 0, 10) };
-            g.Controls.Add(HeadingRow("Supplies", "WHAT GETS INSTALLED", new GraffitiLabel("backups made before anything changes", 13f) { Angle = -2f }), 0, 0);
+            g.Controls.Add(HeadingRow("Supplies", "What gets installed. Backups are made before anything changes"), 0, 0);
 
             // Game folder
             // the game is found automatically at startup; Browse is for an unusual install
@@ -322,13 +317,13 @@ namespace L4D2EightPlayer.UI
             lblSetupSummary = new Label { AutoSize = true, MaximumSize = Sz(900, 0), Font = Theme.BodySemi(11f), ForeColor = Theme.Bone, Margin = P(0, 0, 0, 10) };
             g.Controls.Add(lblSetupSummary, 0, 5);
             btnInstall = Btn("Install / update", ButtonKind.Primary, async (s, e) => await InstallSelected(), 13f);
-            var advancedToggle = btnAdvanced = Btn("Advanced ▸", ButtonKind.Ghost, null, 10f);
+            var advancedToggle = btnAdvanced = Btn("Components ▾", ButtonKind.Ghost, null, 10f);
             advancedToggle.Margin = P(6, 0, 0, 0);
             g.Controls.Add(Row(btnInstall, advancedToggle), 0, 6);
 
-            // the component list and the rarely needed buttons, folded away
+            // the component list and the rarely needed buttons: open, so the page shows what's on the server
+            // (it folds away with Components)
             var advanced = Stack(P(0, 14, 0, 0));
-            advanced.Visible = false;
             advanced.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             advanced.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             advanced.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -349,16 +344,17 @@ namespace L4D2EightPlayer.UI
             advancedToggle.Click += (s, e) =>
             {
                 advanced.Visible = !advanced.Visible;
-                advancedToggle.Text = advanced.Visible ? "Advanced ▾" : "Advanced ▸";
+                advancedToggle.Text = advanced.Visible ? "Components ▾" : "Components ▸";
                 BeginInvoke((Action)FitAdvanced);   // once the opened section is laid out
             };
-            advanced.Controls.Add(SmallCaps("Components (ticked ones are installed and kept up to date)"), 0, 0);
+            page.HandleCreated += (s, e) => BeginInvoke((Action)FitAdvanced);
+            advanced.Controls.Add(SmallCaps("Ticked ones are installed and kept up to date"), 0, 0);
             lvComponents = new ListView { View = View.Details, CheckBoxes = true, FullRowSelect = true, Dock = DockStyle.Fill, HideSelection = false, HeaderStyle = ColumnHeaderStyle.Nonclickable };
             lvComponents.Columns.Add("Item", S(470));
             lvComponents.Columns.Add("Status", S(230));
             lvComponents.Columns.Add("Version", S(260));
             DarkList.Apply(lvComponents);
-            // The list is hidden under Advanced, so its window is made the first time Advanced opens. Windows then
+            // If the list is folded away its window is made the first time it opens. Windows then
             // reports each tick as it's put back, while the list is only part built (some items aren't there yet):
             // those reports aren't changes, and nothing is saved until the list is whole (after this message).
             lvComponents.ItemCheck += (s, e) =>
@@ -411,14 +407,14 @@ namespace L4D2EightPlayer.UI
 
             chkWatch = new GameCheck { Text = "Watch for new mods and check them automatically", AutoSize = true, Font = Theme.Body(10f), Margin = P(0, 0, 0, 10) };
             chkWatch.CheckedChanged += (s, e) => { if (loading) return; settings.WatchMods = chkWatch.Checked; settings.Save(); SetupWatchers(); };
-            g.Controls.Add(HeadingRow("Scan", "INFECTION REPORT", chkWatch), 0, 0);
+            g.Controls.Add(HeadingRow("Infection report", "Every add-on and plugin, checked for 8 players", chkWatch), 0, 0);
 
             var tiles = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 7, AutoSize = true, Margin = P(0, 0, 0, 10) };
             for (int i = 0; i < 3; i++) tiles.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3f));
             for (int i = 0; i < 4; i++) tiles.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            tileProblems = new Tile("Problems") { Dock = DockStyle.Fill, Fill = Theme.Red, Border = Color.Empty, NumberColor = Theme.BoneText, LabelColor = Theme.BoneText };
-            tileWarnings = new Tile("Warnings") { Dock = DockStyle.Fill, Border = Theme.Amber, NumberColor = Theme.Amber, LabelColor = Theme.Bone };
-            tileClear = new Tile("Clear for 8") { Dock = DockStyle.Fill };
+            tileProblems = new Tile("Problems") { Dock = DockStyle.Fill, Border = Theme.LineSoft, NumberColor = Theme.Muted, LabelColor = Theme.Faint };
+            tileWarnings = new Tile("Warnings") { Dock = DockStyle.Fill, Border = Theme.LineSoft, NumberColor = Theme.Muted, LabelColor = Theme.Faint };
+            tileClear = new Tile("Clear for 8") { Dock = DockStyle.Fill, Border = Theme.LineSoft };
             btnScan = Btn("Scan now", ButtonKind.Outline, async (s, e) => await RunScan(auto: false));
             btnScan.Margin = P(14, 9, 10, 0);
             var btnOpen = Btn("Show in folder", (s, e) =>
@@ -454,9 +450,9 @@ namespace L4D2EightPlayer.UI
             main.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             lvFindings = new ListView { View = View.Details, FullRowSelect = true, Dock = DockStyle.Fill, HideSelection = false, HeaderStyle = ColumnHeaderStyle.Nonclickable };
-            lvFindings.Columns.Add("Rating", S(132));
-            lvFindings.Columns.Add("Status", S(96));
-            lvFindings.Columns.Add("Type", S(118));
+            lvFindings.Columns.Add("Rating", S(116));
+            lvFindings.Columns.Add("Status", S(104));
+            lvFindings.Columns.Add("Type", S(126));
             lvFindings.Columns.Add("Name", S(290));
             lvFindings.Columns.Add("Summary", S(260));
             HoverTips.Attach(lvFindings);
@@ -495,7 +491,7 @@ namespace L4D2EightPlayer.UI
 
             newModNote = new Card { Dock = DockStyle.Fill, BackColor = Theme.Bone, BorderColor = Theme.Bone, AutoSize = true, Visible = false, Margin = P(0) };
             var nm = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Dock = DockStyle.Fill, BackColor = Theme.Bone };
-            nm.Controls.Add(new Label { Text = "NEW MOD CHECKED", AutoSize = true, Font = Theme.BodyBold(8.5f), ForeColor = Theme.Ground, Margin = P(0, 0, 0, 2) });
+            nm.Controls.Add(new Label { Text = "New mod checked", AutoSize = true, Font = Theme.BodySemi(9.5f), ForeColor = Theme.Ground, Margin = P(0, 0, 0, 2) });
             newModTitle = new Label { AutoSize = true, MaximumSize = Sz(360, 0), Font = Theme.Display(13f), ForeColor = Theme.Ground, Margin = P(0, 0, 0, 2) };
             newModBody = new Label { AutoSize = true, MaximumSize = Sz(360, 0), Font = Theme.Body(10f), ForeColor = Theme.Ground, Margin = P(0) };
             nm.Controls.Add(newModTitle);
@@ -576,10 +572,11 @@ namespace L4D2EightPlayer.UI
             head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            head.Controls.Add(new TapeLabel("Your group") { Anchor = AnchorStyles.Left | AnchorStyles.Bottom, Margin = P(0, 0, 14, 8) }, 0, 0);
-            lblRoster = Heading("1 / 8 SURVIVORS", 28f);
-            head.Controls.Add(lblRoster, 1, 0);
-            head.Controls.Add(new GraffitiLabel("no one left behind", 12.5f) { Anchor = AnchorStyles.Right | AnchorStyles.Bottom, Angle = -4f }, 2, 0);
+            // "8 survivors" and the same count as marker strokes on the wall
+            lblRoster = new PageTitle("1 of 8 survivors", "Your group") { Anchor = AnchorStyles.Left | AnchorStyles.Bottom };
+            head.Controls.Add(lblRoster, 0, 0);
+            rosterTally = new Tally { Anchor = AnchorStyles.Left | AnchorStyles.Bottom, Margin = P(0, 0, 0, 2) };
+            head.Controls.Add(rosterTally, 1, 0);
             left.Controls.Add(head, 0, 0);
 
             var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 2, Margin = P(0) };
@@ -656,7 +653,7 @@ namespace L4D2EightPlayer.UI
             var cc = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoSize = true, Margin = P(0) };
             cc.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
             cc.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
-            lblCampaign = new Label { AutoSize = true, Font = Theme.Display(17f), ForeColor = Theme.Bone, Margin = P(0, 0, 0, 6), Text = "DEAD CENTER" };
+            lblCampaign = new Label { AutoSize = true, Font = Theme.Display(17f), ForeColor = Theme.Bone, Margin = P(0, 0, 0, 6), Text = "Dead Center" };
             // the campaign by its in-game name, then which of its chapters the server starts on
             cmbCampaign = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Font = Theme.Body(10f), Margin = P(0, 0, 8, 0), AccessibleName = "Campaign" };
             cmbChapter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Font = Theme.Body(10f), Margin = P(0), AccessibleName = "Starting chapter" };
@@ -811,7 +808,7 @@ namespace L4D2EightPlayer.UI
             {
                 if (loading || !(cmbCampaign.SelectedItem is Campaigns.Campaign c)) return;
                 FillChapters(c, null);   // a new campaign starts from its first chapter
-                lblCampaign.Text = c.Title.ToUpperInvariant();
+                lblCampaign.Text = c.Title;
                 ReadPlaySettings();
             };
             cmbChapter.SelectedIndexChanged += (s, e) => ReadPlaySettings();
@@ -831,13 +828,21 @@ namespace L4D2EightPlayer.UI
         static Card SettingRow(string title, string detail, Control control, Control below = null)
         {
             var card = new Card { Dock = DockStyle.Fill, AutoSize = true, Padding = P(14, 8, 14, 8), Margin = P(0, 0, 0, 10) };
-            var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoSize = true, Margin = P(0) };
+            // docked to the top, not filling: the card then grows to the table's height (a filling table took the
+            // card's height instead, and a third line spilled out)
+            var t = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 2, AutoSize = true, Margin = P(0) };
             t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             var text = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = P(0), Anchor = AnchorStyles.Left };
-            text.Controls.Add(new Label { Text = title.ToUpperInvariant(), AutoSize = true, Font = Theme.Stencil(11.5f), ForeColor = Theme.Bone, Margin = P(0) });
+            text.Controls.Add(new Label { Text = title, AutoSize = true, Font = Theme.BodySemi(11f), ForeColor = Theme.Bone, Margin = P(0) });
             if (detail != null) text.Controls.Add(new Label { Text = detail, AutoSize = true, Font = Theme.Body(9.5f), ForeColor = Theme.Muted, Margin = P(0, 2, 0, 0) });
             if (below != null) text.Controls.Add(below);
+            // the line below can change after the card is measured (inside a closed fold): measure it again,
+            // or a longer line spills out of the card
+            void Remeasure() { text.PerformLayout(); t.PerformLayout(); card.PerformLayout(); card.Parent?.PerformLayout(); }
+            if (below != null) below.TextChanged += (s, e) => Remeasure();
+            card.VisibleChanged += (s, e) => { if (card.Visible) Remeasure(); };
+            card.ParentChanged += (s, e) => { if (card.Parent != null) card.Parent.VisibleChanged += (s2, e2) => { if (card.Parent != null && card.Parent.Visible) Remeasure(); }; };
             control.Anchor = AnchorStyles.Right;
             t.Controls.Add(text, 0, 0);
             t.Controls.Add(control, 1, 0);
@@ -854,7 +859,7 @@ namespace L4D2EightPlayer.UI
         {
             var card = new Card { Dock = DockStyle.Fill, AutoSize = true, Padding = P(14, 8, 14, 10), Margin = P(0, 0, 0, 10) };
             var text = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = P(0), Dock = DockStyle.Fill };
-            var head = new Label { Text = title.ToUpperInvariant(), AutoSize = true, Font = Theme.Stencil(11.5f), ForeColor = Theme.Bone, Margin = P(0) };
+            var head = new Label { Text = title, AutoSize = true, Font = Theme.BodySemi(11f), ForeColor = Theme.Bone, Margin = P(0) };
             text.Controls.Add(head);
             text.Controls.Add(new Label { Text = detail, AutoSize = true, Font = Theme.Body(9.5f), ForeColor = Theme.Muted, Margin = P(0, 2, 0, 8) });
             // narrower than the Difficulty pills: this sits inside a card's padding
@@ -892,6 +897,9 @@ namespace L4D2EightPlayer.UI
                 try { cmbPlayer2Survivor.SelectedIndex = Array.IndexOf(SplitScreen.Survivors, SplitScreen.Survivor(SplitScreen.Load().Player2Survivor)) + 1; }
                 finally { splitLoading = false; }
             }
+            // the folds say what's inside them while they're closed
+            if (btnSplit != null) btnSplit.Detail = split != null ? "On · " + (SplitModeName(split.Split) ?? "two players") : settings.Mode == "dedicated" ? "Off" : "Needs a dedicated server";
+            if (btnMore != null) btnMore.Detail = $"{slots} players" + (chkSkipIntros != null && chkSkipIntros.Checked ? " · intros skipped" : "");
             int humans = live ? names.Count : split != null ? 2 : 1;
             int filled = 0;
             for (int i = 0; i < slots; i++) if (i < humans || fill || i < 4) filled++;
@@ -914,7 +922,9 @@ namespace L4D2EightPlayer.UI
                     : rank == 1 && split != null ? (theirs < 0 ? "Player 2 · any free one" : "Player 2") : null;
                 roster[i].Set(rank + 1, Characters[i], kind, who);
             }
-            lblRoster.Text = $"{filled} / {slots} SURVIVORS";
+            lblRoster.Text = $"{filled} of {slots} survivors";
+            rosterTally.Of = Math.Max(slots, 1);
+            rosterTally.Count = filled;
             string Title(int k) => Characters[k].Substring(0, 1) + Characters[k].Substring(1).ToLowerInvariant();
             lblFillNote.Text = (mine < 0 ? "Click a survivor to play as them. " : $"You play as {Title(mine)} (click it again for any free one). ")
                 + (split == null ? "" : (theirs < 0 ? "Player 2 (split screen) gets any free one: pick theirs with \"Picking for player 2\". " : $"Player 2 (split screen) plays as {Title(theirs)}. "))

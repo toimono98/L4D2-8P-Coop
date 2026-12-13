@@ -107,10 +107,10 @@ namespace L4D2EightPlayer.UI
         }
 
         static string Notice =>
-            stage == Stage.Out ? $"VERSION {version} IS OUT · " + (installed ? "INSTALL" : "DOWNLOAD")
-            : stage == Stage.Downloading ? $"DOWNLOADING VERSION {version}…"
-            : stage == Stage.Ready ? $"VERSION {version} READY · " + (Updater.Auto ? "RESTART TO UPDATE" : "INSTALL")
-            : stage == Stage.Failed ? $"VERSION {version} IS OUT · DOWNLOAD"
+            stage == Stage.Out ? $"Version {version} is out · " + (installed ? "Install" : "Download")
+            : stage == Stage.Downloading ? $"Downloading version {version}…"
+            : stage == Stage.Ready ? $"Version {version} ready · " + (Updater.Auto ? "Restart to update" : "Install")
+            : stage == Stage.Failed ? $"Version {version} is out · Download"
             : null;
 
         static void Set(Stage s)

@@ -403,6 +403,7 @@ namespace L4D2EightPlayer.UI
         public static void Demo(int only)
         {
             Application.EnableVisualStyles();
+            try { Application.SetCompatibleTextRenderingDefault(false); } catch (InvalidOperationException) { }   // text drawn as the app draws it
             Theme.LoadFonts();
             var styles = ((SplashStyle[])Enum.GetValues(typeof(SplashStyle))).Where((s, i) => only <= 0 || i + 1 == only).ToList();
             foreach (var style in styles)

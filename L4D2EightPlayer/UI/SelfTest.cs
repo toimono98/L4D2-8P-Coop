@@ -98,6 +98,8 @@ namespace L4D2EightPlayer.UI
                     MainForm.Preview = true;
                     Settings.ReadOnly = true;
                     System.Windows.Forms.Application.EnableVisualStyles();
+                    // text drawn the way the app draws it (GDI), so the screenshots and measurements match it
+                    try { System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false); } catch (InvalidOperationException) { }
                     // Rendered off-screen, inside Application.Run like the real app (so awaits resume on
                     // the UI thread). Nothing pops up over the desktop and nothing outside the app is captured.
                     var form = new MainForm { StartPosition = System.Windows.Forms.FormStartPosition.Manual, Location = new System.Drawing.Point(-30000, -30000), ShowInTaskbar = false };
@@ -150,6 +152,8 @@ namespace L4D2EightPlayer.UI
                     // Render each tab of the real window off-screen to PNGs.
                     var dir = Paths.Ensure(Arg("--shot"));
                     System.Windows.Forms.Application.EnableVisualStyles();
+                    // text drawn the way the app draws it (GDI), so the screenshots and measurements match it
+                    try { System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false); } catch (InvalidOperationException) { }
                     MainForm.Preview = true;
                     Settings.ReadOnly = true;   // the Custom screenshot below flips settings; never save them
                     var form = new MainForm { StartPosition = System.Windows.Forms.FormStartPosition.Manual, Location = new System.Drawing.Point(-30000, -30000), ShowInTaskbar = false };
@@ -189,7 +193,7 @@ namespace L4D2EightPlayer.UI
                     }
                     // the header's "new version" notice
                     var navBar = (Themes.NavBar)typeof(MainForm).GetField("nav", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(form);
-                    navBar.Notice = "VERSION 9.9.9 IS OUT · DOWNLOAD";
+                    navBar.Notice = "Version 9.9.9 is out · Download";
                     // and the warning a failed plugin leaves under the Start button
                     typeof(MainForm).GetField("healthIssues", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                         .SetValue(form, new List<ServerHealth.Issue> { new ServerHealth.Issue { File = "l4d2_8p_characters.smx", Component = "Unique Survivors (built in)", Problem = "example" } });

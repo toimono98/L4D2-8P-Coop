@@ -74,17 +74,59 @@ namespace L4D2EightPlayer.UI.Themes
             return Theme.Ground;
         }
 
-        public static void FocusRing(Graphics g, Rectangle r)
+        public static void FocusRing(Graphics g, Rectangle r, int radius = -1)
         {
-            using (var p = new Pen(Theme.Amber, S(2)) { Alignment = PenAlignment.Inset })
-                g.DrawRectangle(p, r.X, r.Y, r.Width - 1, r.Height - 1);
+            if (radius < 0) radius = S(6);
+            Outline(g, Rectangle.Inflate(r, -1, -1), radius, Theme.Bone, S(2));
         }
 
-        /// <summary>Draws a small filled/outlined tag (HOST, BOT, READY) with its text centred.</summary>
+        /// <summary>Corner radii: controls (buttons, fields, tags) and the cards that hold them.</summary>
+        public static int ControlRadius => S(6);
+        public static int CardRadius => S(10);
+
+        /// <summary>A rounded rectangle path (radius 0: a plain rectangle).</summary>
+        public static GraphicsPath Round(RectangleF r, float radius)
+        {
+            var path = new GraphicsPath();
+            float d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
+            if (d <= 1) { path.AddRectangle(r); return path; }
+            path.AddArc(r.X, r.Y, d, d, 180, 90);
+            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+        /// <summary>Fills a rounded rectangle (anti-aliased).</summary>
+        public static void Fill(Graphics g, Rectangle r, int radius, Color c)
+        {
+            if (c == Color.Empty || c.A == 0 || r.Width <= 0 || r.Height <= 0) return;
+            var old = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var path = Round(new RectangleF(r.X, r.Y, r.Width, r.Height), radius))
+            using (var b = new SolidBrush(c)) g.FillPath(b, path);
+            g.SmoothingMode = old;
+        }
+
+        /// <summary>A rounded frame drawn just inside r (anti-aliased).</summary>
+        public static void Outline(Graphics g, Rectangle r, int radius, Color c, int width = 1, bool dashed = false)
+        {
+            if (c == Color.Empty || c.A == 0 || r.Width <= 0 || r.Height <= 0) return;
+            var old = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float h = width / 2f;
+            using (var path = Round(new RectangleF(r.X + h, r.Y + h, r.Width - width, r.Height - width), Math.Max(0, radius - h)))
+            using (var p = new Pen(c, width) { DashStyle = dashed ? DashStyle.Dash : DashStyle.Solid }) g.DrawPath(p, path);
+            g.SmoothingMode = old;
+        }
+
+        /// <summary>Draws a small filled/outlined tag (Host, Bot, Ready) with its text centred.</summary>
         public static void TagBox(Graphics g, Rectangle r, string text, Font f, Color fill, Color border, Color fg, bool dashed = false)
         {
-            if (fill != Color.Empty) using (var b = new SolidBrush(fill)) g.FillRectangle(b, r);
-            if (border != Color.Empty) { if (dashed) Dashed(g, r, border); else Border(g, r, border); }
+            int rad = S(4);
+            Fill(g, r, rad, fill);
+            Outline(g, r, rad, border, 1, dashed);
             Text(g, text, f, fg, r, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
         }
 
@@ -98,14 +140,32 @@ namespace L4D2EightPlayer.UI.Themes
 
     // ====================================================================== buttons
 
-    public enum ButtonKind { Primary, Outline, Ghost, Dark }
+    /// <summary>
+    /// Primary: the one red "do it" button on a screen (stencil capitals). Outline: a raised secondary button.
+    /// Ghost: a quiet button with a hairline frame. Dark: a dark plate. Segment: an unlit choice in a Pills row.
+    /// </summary>
+    public enum ButtonKind { Primary, Outline, Ghost, Dark, Segment }
 
     /// <summary>Flat, game-style button. Primary is the blood-red "do it" button with a pressed-in shadow.</summary>
     public class GameButton : Button, Themed
     {
         ButtonKind kind;
         bool hover, down;
-        public ButtonKind Kind { get => kind; set { kind = value; Invalidate(); } }
+        public ButtonKind Kind { get => kind; set { kind = value; Font = Face; Invalidate(); } }
+
+        /// <summary>Stencil capitals on the primary button; sentence case in the body face on the others.</summary>
+        Font Face => kind == ButtonKind.Primary ? Theme.Display(FontPt) : Theme.BodySemi(FontPt);
+
+        /// <summary>A summary drawn quietly on the right of a fold row ("On · 2 controllers"); null for none.</summary>
+        public string Detail { get => detail; set { if (detail == value) return; detail = value; Invalidate(); } }
+        string detail;
+
+        /// <summary>
+        /// A wide button whose text ends in ▸ or ▾ opens a fold: it's drawn as a row, the name on the left and a
+        /// chevron (and the Detail summary) on the right.
+        /// </summary>
+        bool FoldRow => (Text.EndsWith(" ▸") || Text.EndsWith(" ▾")) && Width >= S(220);
+        string Shown => kind == ButtonKind.Primary ? Text.ToUpperInvariant() : Text;
         public float FontPt { get; set; } = 11f;
 
         public GameButton(string text, ButtonKind kind = ButtonKind.Outline, float pt = 11f)
@@ -114,7 +174,7 @@ namespace L4D2EightPlayer.UI.Themes
             Text = text;
             this.kind = kind;
             FontPt = pt;
-            Font = Theme.Display(pt);
+            Font = Face;
             FlatStyle = FlatStyle.Flat;
             Cursor = Cursors.Hand;
             Margin = P(0, 0, 10, 0);
@@ -127,7 +187,7 @@ namespace L4D2EightPlayer.UI.Themes
 
         public override Size GetPreferredSize(Size proposed)
         {
-            var t = Draw.Measure(Text.ToUpperInvariant(), Font);
+            var t = Draw.Measure(Shown, Font);
             int h = Math.Max(t.Height + S(18), S(40)) + (kind == ButtonKind.Primary ? Shadow : 0);
             return new Size(t.Width + Math.Max(S(24), t.Height * 2), h);
         }
@@ -148,37 +208,75 @@ namespace L4D2EightPlayer.UI.Themes
             var g = e.Graphics;
             g.Clear(Draw.SolidBack(this));
             var r = ClientRectangle;
+            int rad = Draw.ControlRadius;
+            bool hot = hover && Enabled;
+            if (FoldRow) { PaintFoldRow(g, r, hot); return; }
             Color fg;
             switch (kind)
             {
                 case ButtonKind.Primary:
                 {
+                    // a red face on a darker lip, pressed down into it when clicked
                     int sh = Shadow, press = down ? sh - S(1) : 0;
                     var face = new Rectangle(0, press, r.Width, r.Height - sh);
-                    using (var b = new SolidBrush(Enabled ? Theme.RedShadow : Theme.LineSoft)) g.FillRectangle(b, 0, r.Height - sh - press, r.Width, sh + press);
-                    using (var b = new SolidBrush(!Enabled ? Theme.Line : hover ? Theme.RedHover : Theme.Red)) g.FillRectangle(b, face);
+                    Draw.Fill(g, new Rectangle(0, press, r.Width, r.Height - press), rad, Enabled ? Theme.RedShadow : Theme.LineSoft);
+                    Draw.Fill(g, face, rad, !Enabled ? Theme.Line : hot ? Theme.RedHover : Theme.Red);
                     fg = Enabled ? Theme.BoneText : Theme.Muted;
                     r = face;
                     break;
                 }
                 case ButtonKind.Dark:
-                    using (var b = new SolidBrush(hover && Enabled ? Theme.Hex("#2a2420") : Theme.Ground)) g.FillRectangle(b, r);
-                    fg = Enabled ? Theme.Bone : Theme.Muted;
+                    Draw.Fill(g, r, rad, hot ? Theme.Panel2 : Theme.Ground);
+                    fg = Enabled ? Theme.Bone : Theme.Faint;
                     break;
                 case ButtonKind.Outline:
-                    if (hover && Enabled) using (var b = new SolidBrush(Theme.Panel2)) g.FillRectangle(b, r);
-                    Draw.Border(g, r, Enabled ? Theme.Bone : Theme.Line, S(2));
-                    fg = Enabled ? Theme.Bone : Theme.Muted;
+                    Draw.Fill(g, r, rad, !Enabled ? Color.Empty : hot ? Theme.Selection : Theme.Panel2);
+                    Draw.Outline(g, r, rad, !Enabled ? Theme.LineSoft : hot ? Theme.Muted : Theme.Line);
+                    fg = Enabled ? Theme.Bone : Theme.Faint;
+                    break;
+                case ButtonKind.Segment:
+                    Draw.Fill(g, r, rad, hot ? Theme.Panel2 : Color.Empty);
+                    Draw.Outline(g, r, rad, Theme.LineSoft);
+                    fg = !Enabled ? Theme.Bot : hot ? Theme.Bone : Theme.Muted;
                     break;
                 default:
-                    if (hover && Enabled) using (var b = new SolidBrush(Theme.Panel2)) g.FillRectangle(b, r);
-                    Draw.Border(g, r, hover && Enabled ? Theme.Muted : Theme.Line);
-                    fg = Enabled ? Theme.Bone : Theme.Muted;
+                    Draw.Fill(g, r, rad, hot ? Theme.Panel2 : Color.Empty);
+                    Draw.Outline(g, r, rad, hot ? Theme.Muted : Theme.Line);
+                    fg = Enabled ? Theme.Bone : Theme.Faint;
                     break;
             }
             var inner = Rectangle.Inflate(r, -S(6), 0);
-            Draw.Text(g, Text.ToUpperInvariant(), Font, fg, inner, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            Draw.Text(g, Shown, Font, fg, inner, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
             if (Focused && ShowFocusCues) Draw.FocusRing(g, ClientRectangle);
+        }
+
+        void PaintFoldRow(Graphics g, Rectangle r, bool hot)
+        {
+            bool open = Text.EndsWith(" ▾");
+            string name = Text.Substring(0, Text.Length - 2);
+            int rad = Draw.CardRadius;
+            Draw.Fill(g, r, rad, hot ? Theme.Panel2 : Theme.Panel);
+            Draw.Outline(g, r, rad, hot ? Theme.Muted : Theme.LineSoft);
+            int pad = S(16), chev = S(16);
+            var nameSize = Draw.Measure(name, Font);
+            Draw.Text(g, name, Font, Enabled ? Theme.Bone : Theme.Faint, new Rectangle(pad, 0, nameSize.Width + S(4), r.Height), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            int right = r.Width - pad - chev;
+            if (!string.IsNullOrEmpty(detail))
+            {
+                var df = Theme.Body(FontPt - 0.5f);
+                int left = pad + nameSize.Width + S(16);
+                if (right - S(8) > left)
+                    Draw.Text(g, detail, df, Theme.Faint, new Rectangle(left, 0, right - S(8) - left, r.Height), TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+            }
+            // the chevron: right when folded, down when open
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float cx = right + chev / 2f, cy = r.Height / 2f, w = S(4);
+            using (var p = new Pen(hot ? Theme.Bone : Theme.Muted, Math.Max(1.5f, S(2) * 0.75f)))
+                g.DrawLines(p, open
+                    ? new[] { new PointF(cx - w, cy - w / 2), new PointF(cx, cy + w / 2), new PointF(cx + w, cy - w / 2) }
+                    : new[] { new PointF(cx - w / 2, cy - w), new PointF(cx + w / 2, cy), new PointF(cx - w / 2, cy + w) });
+            g.SmoothingMode = SmoothingMode.Default;
+            if (Focused && ShowFocusCues) Draw.FocusRing(g, r, rad);
         }
     }
 
@@ -193,7 +291,7 @@ namespace L4D2EightPlayer.UI.Themes
         public int BorderWidth { get => borderWidth; set { borderWidth = value; Invalidate(); } }
         public bool Dashed { get; set; }
 
-        static Font TitleFont => Theme.BodyBold(8.5f);
+        static Font TitleFont => Theme.BodySemi(10f);
 
         public Card(string title = null)
         {
@@ -207,19 +305,43 @@ namespace L4D2EightPlayer.UI.Themes
 
         protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); UpdatePadding(); Invalidate(); }
 
+        /// <summary>
+        /// A card holding one top-docked, self-sizing box (a settings row) is as tall as that box wants to be at
+        /// the card's width, so a line added to it later doesn't spill out of the card.
+        /// </summary>
+        public override Size GetPreferredSize(Size proposed)
+        {
+            var size = base.GetPreferredSize(proposed);
+            if (Controls.Count == 1 && Controls[0].Dock == DockStyle.Top && Controls[0].AutoSize)
+            {
+                var c = Controls[0];
+                int w = (proposed.Width > 0 && proposed.Width < int.MaxValue / 2 ? proposed.Width : Width) - Padding.Horizontal;
+                var inner = c.GetPreferredSize(new Size(Math.Max(1, w), 0));
+                size.Height = Math.Max(size.Height, inner.Height + c.Margin.Vertical + Padding.Vertical);
+            }
+            return size;
+        }
+
         int TitleHeight => Draw.Measure("X", TitleFont).Height;
 
         void UpdatePadding() => Padding = new Padding(S(14), string.IsNullOrEmpty(Text) ? S(12) : S(14) + TitleHeight + S(6), S(14), S(12));
+
+        /// <summary>Rounded corners: the parent's colour outside them, the card's inside.</summary>
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Draw.SolidBack(this));
+            Draw.Fill(g, ClientRectangle, Draw.CardRadius, BackColor.A == 255 ? BackColor : Theme.Panel);
+        }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Audit.Context = this;
             base.OnPaint(e);
             var g = e.Graphics;
-            if (Dashed) using (var p = new Pen(border, borderWidth) { DashStyle = DashStyle.Dash }) g.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
-            else Draw.Border(g, ClientRectangle, border, borderWidth);
+            Draw.Outline(g, ClientRectangle, Draw.CardRadius, border, borderWidth, Dashed);
             if (!string.IsNullOrEmpty(Text))
-                Draw.Text(g, Text.ToUpperInvariant(), TitleFont, Theme.Muted, new Rectangle(S(14), S(12), Width - S(28), TitleHeight + S(2)), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+                Draw.Text(g, Text, TitleFont, Theme.Bone, new Rectangle(S(14), S(12), Width - S(28), TitleHeight + S(2)), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
         }
     }
 
@@ -253,6 +375,107 @@ namespace L4D2EightPlayer.UI.Themes
             using (var b = new SolidBrush(Theme.Bone)) g.FillRectangle(b, rect);
             using (var b = new SolidBrush(Theme.Ground))
                 g.DrawString(Text.ToUpperInvariant(), Font, b, rect, new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
+        }
+    }
+
+    /// <summary>A page's title: a short note in quiet text above the name in stencil type ("Supplies").</summary>
+    public class PageTitle : Control, Themed
+    {
+        string note;
+        /// <summary>The line above the title; null or empty hides it.</summary>
+        public string Note { get => note; set { note = value; Size = Needed; Invalidate(); } }
+        static Font TitleFont => Theme.Display(24f);
+        static Font NoteFont => Theme.Body(9.5f);
+
+        public PageTitle(string title, string note = null)
+        {
+            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.Transparent;
+            this.note = note;
+            Text = title;
+            Margin = P(0, 0, 16, 0);
+            AccessibleRole = AccessibleRole.StaticText;
+        }
+
+        int NoteHeight => string.IsNullOrEmpty(note) ? 0 : Draw.Measure("X", NoteFont).Height;
+
+        Size Needed
+        {
+            get
+            {
+                var t = Draw.Measure(Text, TitleFont);
+                int n = string.IsNullOrEmpty(note) ? 0 : Draw.Measure(note, NoteFont).Width;
+                return new Size(Math.Max(t.Width, n) + S(4), t.Height + NoteHeight);
+            }
+        }
+
+        protected override void OnTextChanged(EventArgs e)
+        {
+            base.OnTextChanged(e);
+            AccessibleName = string.IsNullOrEmpty(note) ? Text : Text + ". " + note;
+            Size = Needed;
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Audit.Context = this;
+            var g = e.Graphics;
+            int nh = NoteHeight;
+            if (nh > 0) Draw.Text(g, note, NoteFont, Theme.Faint, new Rectangle(0, 0, Width, nh), TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine);
+            Draw.Text(g, Text, TitleFont, Theme.Bone, new Rectangle(0, nh, Width, Height - nh), TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine);
+        }
+    }
+
+    /// <summary>
+    /// The survivor count as marker strokes on the safe-room wall: four uprights and a slash through each five,
+    /// lit for the survivors in the game and faint for the open slots.
+    /// </summary>
+    public class Tally : Control, Themed
+    {
+        int count, of = 8;
+        public int Count { get => count; set { count = value; AccessibleName = $"{value} of {of}"; Invalidate(); } }
+        public int Of { get => of; set { of = Math.Max(1, value); Size = Needed; AccessibleName = $"{count} of {of}"; Invalidate(); } }
+
+        public Tally()
+        {
+            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.Transparent;
+            Margin = P(0);
+            Size = Needed;
+            AccessibleRole = AccessibleRole.StaticText;
+        }
+
+        int Step => S(9);
+        int Group => S(14);
+        Size Needed => new Size((of - of / 5) * Step + of / 5 * Group + S(6), S(30));
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float top = S(5), bottom = Height - S(5);
+            int x = S(4);
+            using (var lit = new Pen(Theme.Bone, S(3)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (var dim = new Pen(Theme.Line, S(3)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            {
+                for (int i = 0; i < of; i++)
+                {
+                    int inGroup = i % 5;
+                    if (inGroup == 4)
+                    {
+                        // the slash across the four before it
+                        int start = x - Step * 4 - S(3);
+                        g.DrawLine(i < count ? lit : dim, start, bottom - S(3), x - S(2), top + S(3));
+                        x += Group;
+                        continue;
+                    }
+                    // a slight lean and uneven length, like a marker on a wall
+                    float lean = (i * 7 % 3 - 1) * S(1) * 0.6f;
+                    g.DrawLine(i < count ? lit : dim, x + lean, top + (i % 2) * S(1), x - lean, bottom - (i * 5 % 3) * S(1) * 0.5f);
+                    x += Step;
+                }
+            }
         }
     }
 
@@ -322,16 +545,16 @@ namespace L4D2EightPlayer.UI.Themes
         {
             SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint, true);
             BackColor = Color.Transparent;
-            Font = Theme.BodyBold(7.5f);
+            Font = Theme.BodySemi(8f);
             Margin = P(0, 4, 0, 0);
-            Set(label, Color.Empty, Theme.Bone, Theme.Bone);
+            Set(label, Color.Empty, Theme.Line, Theme.Bone);
         }
 
         public void Set(string label, Color fillColor, Color borderColor, Color textColor, bool dashedBorder = false)
         {
             Text = label;
             fill = fillColor; border = borderColor; text = textColor; dashed = dashedBorder;
-            var t = Draw.TagSize(label.ToUpperInvariant(), Font);
+            var t = Draw.TagSize(label, Font);
             Size = new Size(t.Width + S(2), t.Height);
             AccessibleName = label;
             Invalidate();
@@ -340,7 +563,8 @@ namespace L4D2EightPlayer.UI.Themes
         protected override void OnPaint(PaintEventArgs e)
         {
             Audit.Context = this;
-            Draw.TagBox(e.Graphics, ClientRectangle, Text.ToUpperInvariant(), Font, fill, border, text, dashed);
+            e.Graphics.Clear(Draw.SolidBack(this));
+            Draw.TagBox(e.Graphics, ClientRectangle, Text, Font, fill, border, text, dashed);
         }
     }
 
@@ -364,13 +588,15 @@ namespace L4D2EightPlayer.UI.Themes
         {
             var g = e.Graphics;
             g.Clear(Draw.SolidBack(this));
+            // a rounded track with a round knob: red with the knob right when on
             var r = new Rectangle(0, 0, Width, Height);
-            using (var b = new SolidBrush(Checked ? Theme.Red : Theme.LineSoft)) g.FillRectangle(b, r);
-            Draw.Border(g, r, Theme.Line);
-            int pad = S(4), k = Height - pad * 2;
+            int rad = Height / 2;
+            Draw.Fill(g, r, rad, Checked && Enabled ? Theme.Red : Theme.Panel2);
+            if (!Checked) Draw.Outline(g, r, rad, Theme.Line);
+            int pad = S(5), k = Height - pad * 2;
             var knob = new Rectangle(Checked ? Width - k - pad : pad, pad, k, k);
-            using (var b = new SolidBrush(Enabled ? Theme.Bone : Theme.Muted)) g.FillRectangle(b, knob);
-            if (Focused && ShowFocusCues) Draw.FocusRing(g, r);
+            Draw.Fill(g, knob, k / 2, !Enabled ? Theme.Bot : Checked ? Theme.BoneText : Theme.Muted);
+            if (Focused && ShowFocusCues) Draw.FocusRing(g, r, rad);
         }
     }
 
@@ -401,11 +627,15 @@ namespace L4D2EightPlayer.UI.Themes
             var g = e.Graphics;
             g.Clear(Draw.SolidBack(this));
             var box = new Rectangle(0, (Height - Box) / 2, Box, Box);
-            if (Checked) using (var b = new SolidBrush(Theme.Red)) g.FillRectangle(b, box);
-            Draw.Border(g, box, Checked ? Theme.Red : Theme.Muted);
+            if (Checked) Draw.Fill(g, box, S(4), Theme.Red);
+            else Draw.Outline(g, box, S(4), Theme.Muted, Math.Max(1, S(1)));
             if (Checked)
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
                 using (var p = new Pen(Theme.BoneText, S(2)))
                     g.DrawLines(p, new[] { new Point(box.X + Box * 2 / 9, box.Y + Box / 2), new Point(box.X + Box * 4 / 9, box.Y + Box * 13 / 18), new Point(box.X + Box * 7 / 9, box.Y + Box * 5 / 18) });
+                g.SmoothingMode = SmoothingMode.Default;
+            }
             Draw.Text(g, Text, Font, Enabled ? Theme.Bone : Theme.Muted, new Rectangle(Box + Gap, 0, Width - Box - Gap, Height), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
             if (Focused && ShowFocusCues) Draw.FocusRing(g, ClientRectangle);
         }
@@ -541,8 +771,8 @@ namespace L4D2EightPlayer.UI.Themes
             BackColor = Color.Transparent;
             int gap = S(6);
             int avail = S(width) - gap * (values.Length - 1);
-            var font = Theme.Display(9.5f);
-            var need = labels.Select(l => Draw.Measure(l.ToUpperInvariant(), font).Width + S(16)).ToArray();
+            var font = Theme.BodySemi(9.5f);
+            var need = labels.Select(l => Draw.Measure(l, font).Width + S(16)).ToArray();
             // Equal widths when every label fits; otherwise share the width in proportion to the labels.
             bool equal = need.All(n => n <= avail / values.Length);
             int used = 0;
@@ -552,7 +782,7 @@ namespace L4D2EightPlayer.UI.Themes
                 int w = equal ? avail / values.Length
                     : i == values.Length - 1 ? avail - used : avail * need[i] / need.Sum();
                 used += w;
-                var b = new GameButton(labels[i], ButtonKind.Ghost, 9.5f) { AutoSizeLocked = true, Margin = new Padding(0, 0, i < values.Length - 1 ? gap : 0, 0) };
+                var b = new GameButton(labels[i], ButtonKind.Segment, 9.5f) { AutoSizeLocked = true, Margin = new Padding(0, 0, i < values.Length - 1 ? gap : 0, 0) };
                 b.Size = new Size(w, S(44));
                 b.Click += (s, e) => SelectedIndex = idx;
                 buttons.Add(b);
@@ -569,7 +799,7 @@ namespace L4D2EightPlayer.UI.Themes
                 selected = value;
                 for (int i = 0; i < buttons.Count; i++)
                 {
-                    buttons[i].Kind = i == selected ? ButtonKind.Outline : ButtonKind.Ghost;
+                    buttons[i].Kind = i == selected ? ButtonKind.Outline : ButtonKind.Segment;
                     buttons[i].AccessibleDescription = i == selected ? "selected" : null;
                 }
                 SelectedIndexChanged?.Invoke(this, EventArgs.Empty);
@@ -588,7 +818,7 @@ namespace L4D2EightPlayer.UI.Themes
     {
         public string Detail { get; set; }
         bool hover;
-        static Font TitleFont => Theme.Stencil(11.5f);
+        static Font TitleFont => Theme.BodySemi(11f);
         static Font DetailFont => Theme.Body(9.5f);
 
         public ChoiceCard(string title, string detail)
@@ -616,14 +846,18 @@ namespace L4D2EightPlayer.UI.Themes
             Audit.Context = this;
             var g = e.Graphics;
             var r = ClientRectangle;
-            using (var b = new SolidBrush(Checked ? Theme.Panel : hover ? Theme.Panel2 : Theme.Header)) g.FillRectangle(b, r);
-            Draw.Border(g, r, Checked ? Theme.Bone : Theme.Line, Checked ? S(2) : 1);
-            var titleColor = !Enabled ? Theme.Line : Checked ? Theme.Bone : Theme.Muted;
+            int rad = Draw.CardRadius;
+            g.Clear(Draw.SolidBack(this));
+            Draw.Fill(g, r, rad, Checked ? Theme.Panel2 : hover ? Theme.Panel : Color.Empty);
+            Draw.Outline(g, r, rad, Checked ? Theme.Muted : Theme.Line);
+            // the chosen one carries a short red mark on its left edge
+            if (Checked && Enabled) Draw.Fill(g, new Rectangle(S(6), S(12), S(3), Height - S(24)), S(1), Theme.Red);
+            var titleColor = !Enabled ? Theme.Bot : Checked ? Theme.Bone : Theme.Muted;
             int th = Draw.Measure("X", TitleFont).Height, dh = Draw.Measure("X", DetailFont).Height;
             int top = (Height - th - dh - S(2)) / 2;
-            Draw.Text(g, Text.ToUpperInvariant(), TitleFont, titleColor, new Rectangle(S(14), top, Width - S(28), th), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-            Draw.Text(g, Detail ?? "", DetailFont, Enabled ? Theme.Muted : Theme.Line, new Rectangle(S(14), top + th + S(2), Width - S(28), dh), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-            if (Focused && ShowFocusCues) Draw.FocusRing(g, r);
+            Draw.Text(g, Text, TitleFont, titleColor, new Rectangle(S(16), top, Width - S(30), th), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+            Draw.Text(g, Detail ?? "", DetailFont, Enabled ? Theme.Faint : Theme.Bot, new Rectangle(S(16), top + th + S(2), Width - S(30), dh), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+            if (Focused && ShowFocusCues) Draw.FocusRing(g, r, rad);
         }
     }
 
@@ -673,13 +907,20 @@ namespace L4D2EightPlayer.UI.Themes
         {
             var g = e.Graphics;
             var r = ClientRectangle;
-            using (var b = new SolidBrush(Theme.LineSoft)) g.FillRectangle(b, r);
-            using (var b = new SolidBrush(Theme.Bone))
+            g.Clear(Draw.SolidBack(this));
+            int rad = Height / 2;
+            Draw.Fill(g, r, rad, Theme.LineSoft);
+            var old = g.Clip;
+            using (var path = Draw.Round(new RectangleF(0, 0, r.Width, r.Height), rad))
             {
-                if (marquee) g.FillRectangle(b, phase - S(80), 0, S(80), Height);
-                else g.FillRectangle(b, 0, 0, r.Width * value / 100, r.Height);
+                g.SetClip(path);
+                using (var b = new SolidBrush(Theme.Bone))
+                {
+                    if (marquee) g.FillRectangle(b, phase - S(80), 0, S(80), Height);
+                    else g.FillRectangle(b, 0, 0, r.Width * value / 100, r.Height);
+                }
+                g.Clip = old;
             }
-            Draw.Border(g, r, Theme.Line);
         }
 
         protected override void Dispose(bool disposing) { if (disposing) timer.Dispose(); base.Dispose(disposing); }
@@ -694,7 +935,7 @@ namespace L4D2EightPlayer.UI.Themes
         readonly List<Rectangle> hits = new List<Rectangle>();
         int selected, hover = -1;
         public string Title { get; set; } = "8-PLAYER CO-OP";
-        public string Subtitle { get; set; } = "LEFT 4 DEAD 2 · HOST";
+        public string Subtitle { get; set; } = "Left 4 Dead 2 · Host";
         public string Status { get => status; set { status = value; Invalidate(); } }
         public Color StatusColor { get => statusColor; set { statusColor = value; Invalidate(); } }
         string status = "";
@@ -722,11 +963,11 @@ namespace L4D2EightPlayer.UI.Themes
         string[] modes;
         int mode, modeHover = -1;
         readonly List<Rectangle> modeHits = new List<Rectangle>();
-        static Font ModeFont => Theme.Stencil(9.5f);
+        static Font ModeFont => Theme.BodySemi(9.5f);
 
         static Font TitleFont => Theme.Display(17f);
-        static Font SubFont => Theme.BodyBold(7.5f);
-        static Font ItemFont => Theme.Stencil(10.5f);
+        static Font SubFont => Theme.Body(8.5f);
+        static Font ItemFont => Theme.BodySemi(10.5f);
 
         public NavBar(params string[] sections)
         {
@@ -766,7 +1007,7 @@ namespace L4D2EightPlayer.UI.Themes
             int top = (Height - ts.Height - ss.Height + S(4)) / 2;
             int left = S(26);
             Draw.Text(g, Title, TitleFont, Theme.Bone, new Rectangle(left, top, ts.Width + S(4), ts.Height), TextFormatFlags.Left | TextFormatFlags.Top);
-            Draw.Text(g, Subtitle, SubFont, Theme.Muted, new Rectangle(left + S(2), top + ts.Height - S(4), ss.Width + S(4), ss.Height), TextFormatFlags.Left | TextFormatFlags.Top);
+            Draw.Text(g, Subtitle, SubFont, Theme.Faint, new Rectangle(left + S(1), top + ts.Height - S(4), ss.Width + S(4), ss.Height), TextFormatFlags.Left | TextFormatFlags.Top);
 
             hits.Clear();
             int x = left + Math.Max(ts.Width, ss.Width) + S(36);
@@ -775,7 +1016,7 @@ namespace L4D2EightPlayer.UI.Themes
             int pad = S(32);
             if (items.Count > 0)
             {
-                int names = items.Sum(it => Draw.Measure(it.ToUpperInvariant(), ItemFont).Width) + S(2) * items.Count;
+                int names = items.Sum(it => Draw.Measure(it, ItemFont).Width) + S(2) * items.Count;
                 int right = 0;
                 if (modes != null && modes.Length > 1) right += (modes.Max(m => Draw.Measure(m, ModeFont).Width) + S(26)) * modes.Length + S(10);
                 if (!string.IsNullOrEmpty(help)) right += Draw.Measure(help, ItemFont).Width + S(16) + S(8);
@@ -784,14 +1025,15 @@ namespace L4D2EightPlayer.UI.Themes
             }
             foreach (int i in Positions())
             {
-                var t = items[i].ToUpperInvariant();
+                var t = items[i];
                 int w = Draw.Measure(t, ItemFont).Width + pad;
                 var r = new Rectangle(x, 0, w, Height);
                 hits.Add(r);
                 bool sel = i == selected;
-                if (hits.Count - 1 == hover && !sel) using (var b = new SolidBrush(Theme.Panel)) g.FillRectangle(b, r);
-                Draw.Text(g, t, ItemFont, sel ? Theme.Bone : Theme.Muted, r, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                if (sel) using (var b = new SolidBrush(Theme.Red)) g.FillRectangle(b, r.X + pad * 10 / 32, Height - S(5), r.Width - pad * 20 / 32, S(4));
+                bool hot = hits.Count - 1 == hover && !sel;
+                Draw.Text(g, t, ItemFont, sel || hot ? Theme.Bone : Theme.Faint, r, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                // the open tab: a red line under its name, flush with the bar's bottom edge
+                if (sel) using (var b = new SolidBrush(Theme.Red)) g.FillRectangle(b, r.X + pad * 10 / 32, Height - S(3), r.Width - pad * 20 / 32, S(3));
                 if (sel && Focused && ShowFocusCues) Draw.FocusRing(g, Rectangle.Inflate(r, -S(4), -S(12)));
                 x += w + S(2);
             }
@@ -804,8 +1046,7 @@ namespace L4D2EightPlayer.UI.Themes
                 if (Width - x - S(26) >= hs.Width + S(16))
                 {
                     helpHit = new Rectangle(Width - S(26) - hs.Width - S(16), 0, hs.Width + S(16), Height);
-                    if (helpHover) using (var b = new SolidBrush(Theme.Panel)) g.FillRectangle(b, helpHit);
-                    Draw.Text(g, help, ItemFont, helpHover ? Theme.Bone : Theme.Muted, helpHit, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                    Draw.Text(g, help, ItemFont, helpHover ? Theme.Bone : Theme.Faint, helpHit, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
                     helpRoom = helpHit.Width + S(20);
                 }
             }
@@ -814,21 +1055,24 @@ namespace L4D2EightPlayer.UI.Themes
             int modeRoom = 0;
             if (modes != null && modes.Length > 1)
             {
-                int seg = modes.Max(m => Draw.Measure(m, ModeFont).Width) + S(26), h = S(30);
+                int seg = modes.Max(m => Draw.Measure(m, ModeFont).Width) + S(26), h = S(32);
                 int right = helpHit.IsEmpty ? Width - S(26) : helpHit.Left - S(8);
                 int mx = right - seg * modes.Length, my = (Height - h) / 2;
                 if (mx >= x + S(10))
                 {
+                    // a segmented switch: a dark track, the lit side raised on it
+                    var track = new Rectangle(mx, my, seg * modes.Length, h);
+                    Draw.Fill(g, track, Draw.ControlRadius + S(2), Theme.Ground);
+                    Draw.Outline(g, track, Draw.ControlRadius + S(2), Theme.LineSoft);
                     for (int i = 0; i < modes.Length; i++)
                     {
                         var r = new Rectangle(mx + i * seg, my, seg, h);
                         modeHits.Add(r);
                         bool lit = i == mode;
-                        if (lit || i == modeHover) using (var b = new SolidBrush(lit ? Theme.Bone : Theme.Panel)) g.FillRectangle(b, r);
-                        Draw.Text(g, modes[i], ModeFont, lit ? Theme.Ground : i == modeHover ? Theme.Bone : Theme.Muted, r,
+                        if (lit) Draw.Fill(g, Rectangle.Inflate(r, -S(3), -S(3)), Draw.ControlRadius, Theme.Selection);
+                        Draw.Text(g, modes[i], ModeFont, lit || i == modeHover ? Theme.Bone : Theme.Faint, r,
                             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
                     }
-                    Draw.Border(g, new Rectangle(mx, my, seg * modes.Length, h), Theme.Line);
                     modeRoom = seg * modes.Length + S(18);
                 }
             }
@@ -841,21 +1085,21 @@ namespace L4D2EightPlayer.UI.Themes
             int shift = hasNotice ? S(9) : 0;
             if (!string.IsNullOrEmpty(status))
             {
-                var st = status.ToUpperInvariant();
-                var sf = Theme.BodyBold(8.5f);
+                var st = status;
+                var sf = Theme.Body(9.5f);
                 if (roomAll >= Draw.Measure(st, sf).Width)
                     Draw.Text(g, st, sf, statusColor, new Rectangle(x, -shift, roomAll, Height), TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
             }
             noticeHit = Rectangle.Empty;
             if (hasNotice)
             {
-                var nf = Theme.BodyBold(8.5f);
+                var nf = Theme.BodySemi(9f);
                 var size = Draw.Measure(notice, nf);
                 if (roomAll >= size.Width)
                 {
                     noticeHit = new Rectangle(x + roomAll - size.Width, Height / 2 + S(3), size.Width, size.Height);
                     using (var f = new Font(nf, FontStyle.Underline))
-                        Draw.Text(g, notice, f, Theme.Amber, noticeHit, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine);
+                        Draw.Text(g, notice, f, Theme.Bone, noticeHit, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine);
                 }
             }
         }
@@ -926,9 +1170,9 @@ namespace L4D2EightPlayer.UI.Themes
         bool clickable;
 
         static Font NameFont => Theme.Display(14.5f);
-        static Font SlotFont => Theme.BodyBold(7.5f);
+        static Font SlotFont => Theme.Body(8.5f);
         static Font WhoFont => Theme.BodySemi(10.5f);
-        static Font TagFont => Theme.BodyBold(7f);
+        static Font TagFont => Theme.BodySemi(8f);
 
         public SurvivorCard()
         {
@@ -957,39 +1201,46 @@ namespace L4D2EightPlayer.UI.Themes
             Audit.Context = this;
             var g = e.Graphics;
             var r = ClientRectangle;
+            int rad = Draw.CardRadius;
             bool empty = Kind == SlotKind.Empty || Kind == SlotKind.Spare, hot = clickable && hover;
-            using (var b = new SolidBrush(hot ? Theme.Panel2 : empty ? Theme.Header : Theme.Panel)) g.FillRectangle(b, r);
-            if (hot) Draw.Border(g, r, Theme.Muted);
-            else if (empty) Draw.Dashed(g, r, Theme.Line);
-            else Draw.Border(g, r, Theme.Line);
+            bool person = Kind == SlotKind.Host || Kind == SlotKind.Player;
+            g.Clear(Draw.SolidBack(this));
+            // people get a raised card; bots and open slots sit back on a quieter one
+            Draw.Fill(g, r, rad, hot ? Theme.Selection : person ? Theme.Panel2 : empty ? Color.Empty : Theme.Panel);
+            Draw.Outline(g, r, rad, hot ? Theme.Muted : Kind == SlotKind.Host ? Theme.Muted : Theme.LineSoft, 1, empty && !hot);
 
             int pad = S(14), inner = r.Width - pad * 2;
             var nh = Draw.Measure("X", NameFont).Height;
             var sh = Draw.Measure("X", SlotFont).Height;
             int y = S(8);
-            Draw.Text(g, Character ?? "", NameFont, empty ? Theme.Muted : Theme.Bone, new Rectangle(pad, y, inner, nh), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+            string name = string.IsNullOrEmpty(Character) ? "" : Character.Substring(0, 1) + Character.Substring(1).ToLowerInvariant();
+            Draw.Text(g, name, NameFont, empty ? Theme.Faint : Theme.Bone, new Rectangle(pad, y, inner, nh), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
             y += nh - S(4);
-            if (Kind != SlotKind.Spare) Draw.Text(g, "SLOT " + Slot, SlotFont, Theme.Muted, new Rectangle(pad + S(1), y, inner, sh), TextFormatFlags.Left | TextFormatFlags.SingleLine);
+            if (Kind != SlotKind.Spare) Draw.Text(g, "Slot " + Slot, SlotFont, Theme.Faint, new Rectangle(pad + S(1), y, inner, sh), TextFormatFlags.Left | TextFormatFlags.SingleLine);
 
-            string who, tag; Color tagFill = Color.Empty, tagBorder = Color.Empty, tagText = Theme.Bone, bar = Color.Empty; bool dashed = false;
+            // Only people carry a tag (Host in red, Player outlined); a bot or an open slot just says so, quietly.
+            string who, tag = null; Color tagFill = Color.Empty, tagBorder = Color.Empty, tagText = Theme.Bone;
             switch (Kind)
             {
-                case SlotKind.Host: who = Who ?? "You"; tag = "HOST"; tagFill = Theme.Red; tagText = Theme.BoneText; bar = Theme.Red; break;
-                case SlotKind.Player: who = Who; tag = "PLAYER"; tagBorder = Theme.Bone; bar = Theme.Bone; break;
-                case SlotKind.Bot: who = "Bot"; tag = "BOT · TAKE OVER"; tagFill = Theme.Line; bar = Theme.Bot; break;
-                case SlotKind.Spare: who = "Not in this game"; tag = "NOT USED"; tagBorder = Theme.Line; tagText = Theme.Muted; dashed = true; break;
-                default: who = "Open slot"; tag = "EMPTY"; tagBorder = Theme.Muted; tagText = Theme.Muted; dashed = true; break;
+                case SlotKind.Host: who = Who ?? "You"; tag = "Host"; tagFill = Theme.Red; tagText = Theme.BoneText; break;
+                case SlotKind.Player: who = Who; tag = "Player"; tagBorder = Theme.Muted; break;
+                case SlotKind.Bot: who = "Bot"; break;
+                case SlotKind.Spare: who = "Not in this game"; break;
+                default: who = "Open slot"; break;
             }
-            // Wide cards show the long bot label; narrow ones the short one.
-            if (Kind == SlotKind.Bot && Draw.TagSize(tag, TagFont).Width > inner) tag = "BOT";
-            var tsz = Draw.TagSize(tag, TagFont);
-            int barH = S(4);
-            var tagRect = new Rectangle(pad, r.Height - barH - S(8) - tsz.Height, Math.Min(tsz.Width, inner), tsz.Height);
+            var tsz = Draw.TagSize("X", TagFont);
+            int bottom = r.Height - S(12);
             var wh = Draw.Measure("X", WhoFont).Height;
-            Draw.Text(g, who ?? "", WhoFont, Kind == SlotKind.Bot || empty ? Theme.Muted : Theme.Bone,
-                new Rectangle(pad, tagRect.Y - wh - S(2), inner, wh), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-            Draw.TagBox(g, tagRect, tag, TagFont, tagFill, tagBorder, tagText, dashed);
-            if (bar != Color.Empty) using (var b = new SolidBrush(bar)) g.FillRectangle(b, 0, r.Height - barH, r.Width, barH);
+            int whoY = tag != null ? bottom - tsz.Height - S(4) - wh : bottom - wh;
+            Draw.Text(g, who ?? "", WhoFont, person ? Theme.Bone : Theme.Faint,
+                new Rectangle(pad, whoY, inner, wh), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+            if (tag != null)
+            {
+                var size = Draw.TagSize(tag, TagFont);
+                Draw.TagBox(g, new Rectangle(pad, bottom - size.Height, Math.Min(size.Width, inner), size.Height), tag, TagFont, tagFill, tagBorder, tagText);
+            }
+            // your own card: a short red line along its foot
+            if (Kind == SlotKind.Host) Draw.Fill(g, new Rectangle(pad, r.Height - S(4), Math.Min(S(32), inner), S(3)), S(1), Theme.Red);
         }
     }
 
@@ -1003,7 +1254,7 @@ namespace L4D2EightPlayer.UI.Themes
         public Color LabelColor { get; set; } = Theme.Muted;
         public int Count { get => count; set { count = value; AccessibleName = $"{value} {Text}"; Invalidate(); } }
         static Font NumFont => Theme.Display(22f);
-        static Font LabelFont => Theme.BodyBold(8.5f);
+        static Font LabelFont => Theme.BodySemi(9.5f);
 
         public Tile(string label)
         {
@@ -1018,13 +1269,14 @@ namespace L4D2EightPlayer.UI.Themes
         {
             Audit.Context = this;
             var g = e.Graphics;
-            using (var b = new SolidBrush(Fill)) g.FillRectangle(b, ClientRectangle);
-            if (Border != Color.Empty) Draw.Border(g, ClientRectangle, Border);
+            g.Clear(Draw.SolidBack(this));
+            Draw.Fill(g, ClientRectangle, Draw.CardRadius, Fill);
+            Draw.Outline(g, ClientRectangle, Draw.CardRadius, Border);
             var n = count.ToString();
             var ns = Draw.Measure(n, NumFont);
             Draw.Text(g, n, NumFont, NumberColor, new Rectangle(S(14), 0, ns.Width + S(4), Height), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-            int lx = S(22) + ns.Width;
-            Draw.Text(g, Text.ToUpperInvariant(), LabelFont, LabelColor, new Rectangle(lx, S(4), Width - lx - S(8), Height - S(4)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
+            int lx = S(20) + ns.Width;
+            Draw.Text(g, Text, LabelFont, LabelColor, new Rectangle(lx, S(3), Width - lx - S(8), Height - S(3)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         }
     }
 
@@ -1038,10 +1290,10 @@ namespace L4D2EightPlayer.UI.Themes
         public bool Good { get; set; } = true;
         public bool Pending { get; set; }
 
-        static Font StepFont => Theme.BodyBold(8f);
+        static Font StepFont => Theme.Body(8.5f);
         static Font ValueFont => Theme.Display(14f);
         static Font DetailFont => Theme.Body(9f);
-        static Font TagFont => Theme.BodyBold(7f);
+        static Font TagFont => Theme.BodySemi(8f);
 
         public HopCard(string step)
         {
@@ -1067,21 +1319,23 @@ namespace L4D2EightPlayer.UI.Themes
             Audit.Context = this;
             var g = e.Graphics;
             var r = ClientRectangle;
-            using (var b = new SolidBrush(Pending ? Theme.Header : Theme.Panel)) g.FillRectangle(b, r);
-            if (Pending) Draw.Dashed(g, r, Theme.Bot);
-            else Draw.Border(g, r, Good ? Theme.Line : Theme.Red, Good ? 1 : S(2));
+            int rad = Draw.CardRadius;
+            g.Clear(Draw.SolidBack(this));
+            Draw.Fill(g, r, rad, Pending ? Color.Empty : Theme.Panel);
+            if (Pending) Draw.Outline(g, r, rad, Theme.Line, 1, true);
+            else Draw.Outline(g, r, rad, Good ? Theme.LineSoft : Theme.Red, Good ? 1 : S(2));
             int pad = S(14), inner = r.Width - pad - S(10), y = S(12);
             int h1 = Draw.Measure("X", StepFont).Height, h2 = Draw.Measure("X", ValueFont).Height, h3 = Draw.Measure("X", DetailFont).Height;
-            Draw.Text(g, Step.ToUpperInvariant(), StepFont, Theme.Muted, new Rectangle(pad, y, inner, h1), TextFormatFlags.Left | TextFormatFlags.SingleLine);
+            Draw.Text(g, Step, StepFont, Theme.Faint, new Rectangle(pad, y, inner, h1), TextFormatFlags.Left | TextFormatFlags.SingleLine);
             y += h1 + S(2);
             Draw.Text(g, Value ?? "…", ValueFont, Pending ? Theme.Muted : Theme.Bone, new Rectangle(pad, y, inner, h2), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
             y += h2;
             Draw.Text(g, Detail ?? "", DetailFont, Theme.Muted, new Rectangle(pad, y, inner, h3), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
             if (!string.IsNullOrEmpty(Status))
             {
-                var tsz = Draw.TagSize(Status.ToUpperInvariant(), TagFont);
+                var tsz = Draw.TagSize(Status, TagFont);
                 var tr = new Rectangle(pad, r.Height - tsz.Height - S(12), tsz.Width, tsz.Height);
-                Draw.TagBox(g, tr, Status.ToUpperInvariant(), TagFont, Good ? Color.Empty : Theme.Red, Good ? Theme.Bone : Color.Empty, Good ? Theme.Bone : Theme.BoneText);
+                Draw.TagBox(g, tr, Status, TagFont, Good ? Color.Empty : Theme.Red, Good ? Theme.Line : Color.Empty, Good ? Theme.Bone : Theme.BoneText);
             }
         }
     }
@@ -1106,11 +1360,11 @@ namespace L4D2EightPlayer.UI.Themes
         {
             Audit.Context = this;
             var g = e.Graphics;
-            int y = Height / 2, w = S(3), d = S(8);
+            int y = Height / 2, w = S(2), d = S(8);
             if (Unknown)
                 using (var p = new Pen(Theme.Bot, w) { DashStyle = DashStyle.Dash }) g.DrawLine(p, 0, y, Width, y);
             else if (Open)
-                using (var p = new Pen(Theme.Bone, w)) g.DrawLine(p, 0, y, Width, y);
+                using (var p = new Pen(Theme.Muted, w)) g.DrawLine(p, 0, y, Width, y);
             else
             {
                 using (var p = new Pen(Theme.Red, w))
@@ -1122,7 +1376,7 @@ namespace L4D2EightPlayer.UI.Themes
                 }
             }
             if (!string.IsNullOrEmpty(Label))
-                Draw.Text(g, Label.ToUpperInvariant(), Theme.BodyBold(7f), Open && !Unknown ? Theme.Muted : Theme.Amber, new Rectangle(0, y + S(12), Width, Height - y - S(12)), TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.WordBreak);
+                Draw.Text(g, Label, Theme.Body(8f), Open && !Unknown ? Theme.Faint : Theme.Amber, new Rectangle(0, y + S(12), Width, Height - y - S(12)), TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.WordBreak);
         }
     }
 
@@ -1179,7 +1433,7 @@ namespace L4D2EightPlayer.UI.Themes
     public class ListHeader : Control, Themed
     {
         readonly ListView lv;
-        static Font HeaderFont => Theme.BodyBold(8f);
+        static Font HeaderFont => Theme.BodySemi(9f);
 
         public ListHeader(ListView list)
         {
@@ -1196,13 +1450,13 @@ namespace L4D2EightPlayer.UI.Themes
         {
             Audit.Context = this;
             var g = e.Graphics;
-            g.Clear(Theme.Panel2);
+            g.Clear(Theme.Panel);
             using (var p = new Pen(Theme.Line)) g.DrawLine(p, 0, Height - 1, Width, Height - 1);
             int x = 0;
             foreach (ColumnHeader c in lv.Columns)
             {
                 int indent = x == 0 && lv.CheckBoxes ? S(34) : S(8);
-                Draw.Text(g, c.Text.ToUpperInvariant(), HeaderFont, Theme.Muted, new Rectangle(x + indent, 0, c.Width - indent - S(2), Height), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
+                Draw.Text(g, c.Text, HeaderFont, Theme.Faint, new Rectangle(x + indent, 0, c.Width - indent - S(2), Height), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
                 x += c.Width;
             }
         }
@@ -1278,7 +1532,7 @@ namespace L4D2EightPlayer.UI.Themes
                     {
                         using (var b = new SolidBrush(Theme.Ground)) g.FillRectangle(b, e.Bounds);
                         if (e.ColumnIndex == 0)
-                            Draw.Text(g, item.Text.ToUpperInvariant(), Theme.Stencil(10f), Theme.Amber, new Rectangle(e.Bounds.X + S(8), e.Bounds.Y + S(4), e.Bounds.Width - S(8), e.Bounds.Height - S(4)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                            Draw.Text(g, item.Text, Theme.BodySemi(9.5f), Theme.Muted, new Rectangle(e.Bounds.X + S(8), e.Bounds.Y + S(4), e.Bounds.Width - S(8), e.Bounds.Height - S(4)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
                         return;
                     }
                     bool sel = item.Selected;
@@ -1290,11 +1544,15 @@ namespace L4D2EightPlayer.UI.Themes
                     {
                         int bs = S(16);
                         var box = new Rectangle(r.X + S(8), r.Y + (r.Height - bs) / 2, bs, bs);
-                        if (item.Checked) using (var b = new SolidBrush(Theme.Red)) g.FillRectangle(b, box);
-                        Draw.Border(g, box, item.Checked ? Theme.Red : Theme.Muted);
+                        if (item.Checked) Draw.Fill(g, box, S(4), Theme.Red);
+                        else Draw.Outline(g, box, S(4), Theme.Muted);
                         if (item.Checked)
+                        {
+                            g.SmoothingMode = SmoothingMode.AntiAlias;
                             using (var p = new Pen(Theme.BoneText, S(2)))
                                 g.DrawLines(p, new[] { new Point(box.X + bs * 3 / 16, box.Y + bs / 2), new Point(box.X + bs * 7 / 16, box.Y + bs * 3 / 4), new Point(box.X + bs * 13 / 16, box.Y + bs / 4) });
+                            g.SmoothingMode = SmoothingMode.Default;
+                        }
                         r.X += S(34); r.Width -= S(34);
                     }
                     else { r.X += S(8); r.Width -= S(8); }

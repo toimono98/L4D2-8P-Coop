@@ -89,6 +89,8 @@ namespace L4D2EightPlayer.Join
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += (s, e) => { lock (sb) sb.AppendLine("EXCEPTION " + e.Exception); Flush(); Environment.Exit(3); };
             Application.EnableVisualStyles();
+            // text drawn the way the app draws it (GDI), so the screenshots and measurements match it
+            try { Application.SetCompatibleTextRenderingDefault(false); } catch (InvalidOperationException) { }
 
             var f = new JoinForm("") { StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ShowInTaskbar = false };
 

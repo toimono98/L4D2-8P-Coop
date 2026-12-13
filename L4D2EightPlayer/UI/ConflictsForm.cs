@@ -75,7 +75,7 @@ namespace L4D2EightPlayer.UI
 
             if (harmless.Count > 0)
             {
-                t.Controls.Add(Line("HARMLESS OVERLAPS", Theme.BodyBold(8.5f), Theme.Muted, P(0, 18, 0, 2)));
+                t.Controls.Add(Line("Harmless overlaps", Theme.BodySemi(10f), Theme.Bone, P(0, 18, 0, 2)));
                 t.Controls.Add(Line("These share files that are the same in both, often parts of one campaign or the same mod installed twice. The game's Add-ons menu may show them as conflicting; nothing is wrong, so they're left alone.",
                     Theme.Body(9.5f), Theme.Muted, P(0, 0, 0, 6)));
                 foreach (var c in harmless.Take(MaxHarmless))

@@ -41,12 +41,11 @@ namespace L4D2EightPlayer.UI
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
             var head = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = P(0, 0, 0, 4) };
-            head.Controls.Add(new TapeLabel("Settings") { Anchor = AnchorStyles.Left | AnchorStyles.Bottom, Margin = P(0, 0, 14, 6) });
-            head.Controls.Add(new Label { Text = "SETTINGS", AutoSize = true, Font = Theme.Display(26f), ForeColor = Theme.Bone, Margin = P(0) });
+            head.Controls.Add(new PageTitle("Settings") { Margin = P(0) });
             g.Controls.Add(head);
 
             // ---- updates
-            Section("UPDATES");
+            Section("Updates");
             lblAppVersion = Add(Line("", Theme.BodySemi(10.5f), Theme.Bone, P(0, 0, 0, 6)));
             btnCheck = Button("Check for updates", ButtonKind.Outline, async () =>
             {
@@ -72,7 +71,7 @@ namespace L4D2EightPlayer.UI
             addSections?.Invoke(this);
 
             // ---- help and files
-            Section("HELP AND FILES");
+            Section("Help and files");
             Add(Line(tourText, Theme.Body(10f), Theme.Muted, P(0, 0, 0, 6)));
             Add(Line("Your settings, skin picks and logs are kept in " + Paths.AppData + ". Removing the app keeps them.", Theme.Body(10f), Theme.Muted, P(0, 0, 0, 6)));
             Add(Row(
@@ -101,7 +100,7 @@ namespace L4D2EightPlayer.UI
         // ------------------------------------------------------------------ pieces the sides use
 
         public T Add<T>(T c) where T : Control { g.Controls.Add(c); return c; }
-        public void Section(string title) => Add(Line(title, Theme.Stencil(13f), Theme.Bone, P(0, 18, 0, 6)));
+        public void Section(string title) => Add(Line(title, Theme.BodySemi(12f), Theme.Bone, P(0, 24, 0, 8)));
         public static Label Line(string text, Font font, Color color, Padding margin) =>
             new Label { Text = text, AutoSize = true, MaximumSize = Sz(Width760, 0), Font = font, ForeColor = color, Margin = margin, UseMnemonic = false };
         public Label Note(string text) => Add(Line(text, Theme.Body(10f), Theme.Muted, P(0, 0, 0, 6)));
@@ -129,7 +128,7 @@ namespace L4D2EightPlayer.UI
         /// </summary>
         public void AddMySurvivor()
         {
-            Section("YOUR SURVIVOR");
+            Section("Your survivor");
             Note("Who you play when you join. The server gives you this survivor if it's free (the host's own pick is kept for them), otherwise a free one. In game, typing !char opens a menu to change.");
             var pick = SurvivorPills("Your survivor");
             pick.SelectedIndexChanged += (s, e) => { if (Loading || pick.SelectedIndex < 0) return; var q = SplitScreen.Load(); q.MySurvivor = (string)pick.SelectedItem; SplitScreen.Save(q); };
@@ -139,14 +138,14 @@ namespace L4D2EightPlayer.UI
 
         public void AddSplitScreen(bool host)
         {
-            Section("SPLIT SCREEN");
+            Section("Split screen");
             Note("Two players on this PC, one controller each: the first controller plays the top half of the screen (or the left), the second the other half. " +
                  "Any mix of controllers works. Xbox controllers work as they are; PlayStation, Switch and other controllers go through Steam Input, which has to be on for Left 4 Dead 2.");
             var on = Check(host ? "Launch L4D2 & join with split screen (two players on this PC)" : "Join with split screen (two players on this PC)",
                 v => { var q = SplitScreen.Load(); q.On = v; SplitScreen.Save(q); });
             var screen = new Pills(new[] { "0", "1", "2" }, new[] { "Automatic", "Top and bottom", "Side by side" }, 420) { Margin = P(0), AccessibleName = "How the screen splits" };
             screen.SelectedIndexChanged += (s, e) => { if (Loading || screen.SelectedIndex < 0) return; var q = SplitScreen.Load(); q.Split = screen.SelectedIndex; SplitScreen.Save(q); };
-            Add(Row(Line("SCREEN", Theme.BodyBold(8.5f), Theme.Muted, P(0, 9, 14, 0)), screen));
+            Add(Row(Line("Screen", Theme.Body(10f), Theme.Muted, P(0, 9, 14, 0)), screen));
             var name = new TextBox { Width = S(260), Font = Theme.Body(10.5f), BackColor = Theme.Console, ForeColor = Theme.Bone, BorderStyle = BorderStyle.FixedSingle, MaxLength = 32, Margin = P(0, 4, 0, 0), AccessibleName = "Player 2's name" };
             void SaveName()
             {
@@ -205,7 +204,7 @@ namespace L4D2EightPlayer.UI
         /// </summary>
         public void AddTabOrder(NavBar nav, TabOrder.Side side)
         {
-            Section("TAB ORDER");
+            Section("Tab order");
             Note("Move the tabs along the top into the order you like. The change shows straight away, and the app opens on the first one" +
                  (side == TabOrder.Side.Host ? " (or on Setup, until the 8-player mods are installed)." : "."));
             int n = nav.Order.Length;
@@ -219,9 +218,11 @@ namespace L4D2EightPlayer.UI
                 var order = nav.Order;
                 for (int pos = 0; pos < n; pos++)
                 {
-                    names[pos].Text = TabOrder.Title(side, order[pos]).ToUpperInvariant();
+                    names[pos].Text = TabOrder.Title(side, order[pos]);
                     ups[pos].Enabled = pos > 0;
                     downs[pos].Enabled = pos < n - 1;
+                    ups[pos].AccessibleName = $"Move {names[pos].Text} up";
+                    downs[pos].AccessibleName = $"Move {names[pos].Text} down";
                 }
                 reset.Enabled = !TabOrder.IsDefault(side, order);
             }
@@ -240,10 +241,12 @@ namespace L4D2EightPlayer.UI
                 int at = pos;
                 var num = Line($"{pos + 1}.", Theme.BodySemi(10.5f), Theme.Muted, P(0, 0, 10, 6));
                 list.Controls.Add(num, 0, pos);
-                list.Controls.Add(names[pos] = Line("", Theme.Stencil(11f), Theme.Bone, P(0, 0, 28, 6)), 1, pos);
+                list.Controls.Add(names[pos] = Line("", Theme.BodySemi(11f), Theme.Bone, P(0, 0, 28, 6)), 1, pos);
                 num.Anchor = names[pos].Anchor = AnchorStyles.Left;   // centred on the buttons' height
-                list.Controls.Add(ups[pos] = Button("Move up", ButtonKind.Ghost, () => Move(at, -1)), 2, pos);
-                list.Controls.Add(downs[pos] = Button("Move down", ButtonKind.Ghost, () => Move(at, +1)), 3, pos);
+                // small arrow buttons: up and down, named for the tab they move
+                list.Controls.Add(ups[pos] = Button("↑", ButtonKind.Ghost, () => Move(at, -1)), 2, pos);
+                list.Controls.Add(downs[pos] = Button("↓", ButtonKind.Ghost, () => Move(at, +1)), 3, pos);
+                foreach (var b in new[] { ups[pos], downs[pos] }) { b.AutoSizeLocked = true; b.Size = Sz(40, 36); b.Margin = P(0, 0, 6, 6); }
             }
             reset = Button("Reset to default", ButtonKind.Outline, () => Apply(TabOrder.Indexes(side, null)));
             Add(Row(reset));

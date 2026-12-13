@@ -162,7 +162,7 @@ namespace L4D2EightPlayer.UI
             var a = new Discord.Announcement
             {
                 Server = (test ? "[test] " : "") + settings.ServerName,
-                Campaign = CampaignTitle(settings.Map) is string ct && ct != "CUSTOM MAP" ? System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(ct.ToLowerInvariant()) : settings.Map,
+                Campaign = CampaignTitle(settings.Map) is string ct && ct != "Custom map" ? ct : settings.Map,
                 Mode = settings.GameMode,
                 Difficulty = settings.Difficulty,
                 MaxPlayers = settings.MaxPlayers,

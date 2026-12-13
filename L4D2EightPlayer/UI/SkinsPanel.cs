@@ -62,9 +62,8 @@ namespace L4D2EightPlayer.UI
             head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            head.Controls.Add(new TapeLabel("Wardrobe") { Anchor = AnchorStyles.Left | AnchorStyles.Bottom, Margin = P(0, 0, 14, 6) }, 0, 0);
-            var title = new Label { Text = "PICK YOUR SKINS", AutoSize = true, Font = Theme.Display(26f), ForeColor = Theme.Bone, Anchor = AnchorStyles.Left | AnchorStyles.Bottom, Margin = P(0, 0, 16, 0) };
-            head.Controls.Add(title, 1, 0);
+            var title = new PageTitle("Wardrobe", "Skin add-ons. Only you see them") { Anchor = AnchorStyles.Left | AnchorStyles.Bottom };
+            head.Controls.Add(title, 0, 0);
             var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right | AnchorStyles.Bottom, Margin = P(0, 0, 0, 4) };
             // every skin back to the game's own look, in one go
             disableAll = new GameButton("Disable all", ButtonKind.Ghost, 10f) { Margin = P(0, 0, 10, 0), Enabled = false };
@@ -253,14 +252,14 @@ namespace L4D2EightPlayer.UI
             {
                 var targets = Skins.Targets.Where(t => t.Section == section).ToList();
                 var shown = section == Skins.Survivors ? targets : targets.Where(t => inv != null && inv.ByTarget[t.Id].Mods.Count > 0).ToList();
-                AddBreak(section.ToUpperInvariant(), shown.Count == 0 ? $"No {(section == Skins.Weapons ? "weapon" : section == Skins.Items ? "item" : section.ToLowerInvariant())} skins installed." : null, top: section != Skins.Survivors,
+                AddBreak(section, shown.Count == 0 ? $"No {(section == Skins.Weapons ? "weapon" : section == Skins.Items ? "item" : section.ToLowerInvariant())} skins installed." : null, top: section != Skins.Survivors,
                          disable: (Skins.InSection(section), section.ToLowerInvariant()));
                 if (section == Skins.Infected)
                     foreach (var subName in new[] { Skins.Special, Skins.Common })
                     {
                         var part = shown.Where(t => t.Sub == subName).ToList();
                         if (part.Count == 0) continue;
-                        AddBreak(subName.ToUpperInvariant() + " INFECTED", null, top: false, small: true, disable: (Skins.InSection(Skins.Infected, subName), subName.ToLowerInvariant() + " infected"));
+                        AddBreak(subName + " infected", null, top: false, small: true, disable: (Skins.InSection(Skins.Infected, subName), subName.ToLowerInvariant() + " infected"));
                         foreach (var t in part) list.Controls.Add(Card(t));
                     }
                 else foreach (var t in shown) list.Controls.Add(Card(t));
@@ -360,7 +359,7 @@ namespace L4D2EightPlayer.UI
                 return;
             }
             var state = inv.ByTarget[selected.Id];
-            options.Controls.Add(new Label { Text = selected.Name.ToUpperInvariant(), AutoSize = true, Font = Theme.Display(19f), ForeColor = Theme.Bone, Margin = P(0, 0, 0, 2) });
+            options.Controls.Add(new Label { Text = selected.Name, AutoSize = true, Font = Theme.Display(19f), ForeColor = Theme.Bone, Margin = P(0, 0, 0, 2) });
             var what = state.Mods.Count == 0 ? "No skins installed for this one: it uses the game's own look."
                 : state.Conflict ? $"{state.On.Count} skins are on for this, and the game uses only one of them (which isn't predictable). Pick the one you want."
                 : $"{state.Mods.Count} skin{(state.Mods.Count == 1 ? "" : "s")} installed. Click one to use it.";
@@ -572,7 +571,7 @@ namespace L4D2EightPlayer.UI
             }
             var nf = Theme.Stencil(11.5f);
             int nh = Draw.Measure("X", nf).Height;
-            Draw.Text(g, Target.Name.ToUpperInvariant(), nf, Theme.Bone, new Rectangle(x, S(10), w, nh), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+            Draw.Text(g, Target.Name, nf, Theme.Bone, new Rectangle(x, S(10), w, nh), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
             var sf = Theme.Body(9.5f);
             Draw.Text(g, Status, sf, state?.Conflict == true ? Theme.Amber : state?.Active != null ? Theme.Bone : Theme.Muted,
                 new Rectangle(x, S(10) + nh + S(2), w, r.Height - nh - S(14)), TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
@@ -634,11 +633,11 @@ namespace L4D2EightPlayer.UI
             int th = Draw.Measure("X", tf).Height;
             // the badges on the title line: ON, a scan warning, "stays on" for campaign mods
             var badges = new List<(string text, Color fill, Color border, Color fg)>();
-            if (rating.HasValue) badges.Add((Ratings.Name(rating.Value).ToUpperInvariant(), RatingStyle.Color(rating.Value), Color.Empty, RatingStyle.Text(rating.Value)));
-            if (on) badges.Add(("ON", Theme.Red, Color.Empty, Theme.BoneText));
-            if (sev >= Severity.Problem) badges.Add(("PROBLEM", Theme.Red, Color.Empty, Theme.BoneText));
-            else if (sev == Severity.Warning) badges.Add(("WARNING", Theme.Amber, Color.Empty, Theme.Ground));
-            if (locked) badges.Add(("STAYS ON", Color.Empty, Theme.Muted, Theme.Muted));
+            if (rating.HasValue) badges.Add((Ratings.Name(rating.Value), RatingStyle.Color(rating.Value), Color.Empty, RatingStyle.Text(rating.Value)));
+            if (on) badges.Add(("On", Theme.Red, Color.Empty, Theme.BoneText));
+            if (sev >= Severity.Problem) badges.Add(("Problem", Theme.Red, Color.Empty, Theme.BoneText));
+            else if (sev == Severity.Warning) badges.Add(("Warning", Theme.Amber, Color.Empty, Theme.Ground));
+            if (locked) badges.Add(("Stays on", Color.Empty, Theme.Line, Theme.Muted));
             int bx = r.Width - pad;
             var bfont = Theme.BodyBold(7f);
             foreach (var bd in badges)
@@ -648,7 +647,7 @@ namespace L4D2EightPlayer.UI
                 Draw.TagBox(g, new Rectangle(bx, S(10), sz.Width, sz.Height), bd.text, bfont, bd.fill, bd.border, bd.fg);
                 bx -= S(6);
             }
-            Draw.Text(g, title.ToUpperInvariant(), tf, Enabled ? Theme.Bone : Theme.Muted, new Rectangle(x, S(9), Math.Max(0, bx - x), th), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+            Draw.Text(g, title, tf, Enabled ? Theme.Bone : Theme.Muted, new Rectangle(x, S(9), Math.Max(0, bx - x), th), TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
             Draw.Text(g, detail ?? "", Theme.Body(9f), Theme.Muted, new Rectangle(x, S(9) + th + S(4), w, r.Height - th - S(16)), TextFormatFlags.Left | TextFormatFlags.WordBreak);
         }
     }
@@ -681,7 +680,7 @@ namespace L4D2EightPlayer.UI
             void Line(string label, string text, Color color)
             {
                 if (string.IsNullOrEmpty(text)) return;
-                t.Controls.Add(new Label { Text = label.ToUpperInvariant(), AutoSize = true, Font = Theme.BodyBold(8f), ForeColor = Theme.Muted, Margin = P(0, 4, 0, 2) });
+                t.Controls.Add(new Label { Text = label, AutoSize = true, Font = Theme.Body(9f), ForeColor = Theme.Faint, Margin = P(0, 4, 0, 2) });
                 t.Controls.Add(new Label { Text = text, AutoSize = true, MaximumSize = Sz(460, 0), Font = Theme.Body(10.5f), ForeColor = color, Margin = P(0, 0, 0, 6) });
             }
             if (cs.Pick != null && cs.Pick.Pack) Line("An add-on is all or nothing, so it skins", Join(cs.Sets.Select(x => x.Name)), Theme.Bone);
